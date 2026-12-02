@@ -132,8 +132,8 @@ return text;
 
 ●●options
 
-spec_date:2026-10-20
-trans_update:2026-10-25
+spec_date:2026-11-05
+trans_update:2026-12-03
 source_checked:260709
 page_state_key:HTML
 spec_status:LS
@@ -361,6 +361,7 @@ scE.結果:#concept-script-result
 scE.結果は準備済み時の手続き:#steps-to-run-when-the-result-is-ready
 scE.非同期cを強制するか:#script-force-async
 scE.すでに開始したか:#already-started
+scE.意図される文書:#intended-document
 
 構文解析器により挿入された:#parser-inserted
 ~data~block:#data-block
@@ -565,11 +566,9 @@ sfO.具現化を阻んでいるか:~WAPI#concept-script-fetch-options-render-blo
 ~load~eventを遅延する:~HTMLparsing#delay-the-load-event
 ~HTML素片~構文解析~algo:~HTMLparsing#html-fragment-parsing-algorithm
 ~HTML構文解析器:~HTMLparsing#html-parser
-V.文脈~要素:~HTMLparsing#concept-frag-parse-context
 	~end:~HTMLparsing#scriptEndTag
 ~script入子ng~level:~HTMLparsing#script-nesting-level
-~scripting~mode:~HTMLparsing#scripting-mode
-i.素片:~HTMLparsing#scripting-mode-fragment
+~scriptingは不能化されたか:~HTMLparsing#parser-scripting-disabled
 
 ~XML構文解析器:~HTMLxml#xml-parser
 
@@ -617,6 +616,7 @@ P.Script:~TC39#prod-Script
 
 
 ●●words_table1
+script_e:<code class="element">script</code> 
 
 
 ●●words_table
@@ -675,7 +675,9 @@ patch::::パッチ
 	●変数
 	%~node集合:nodesSet
 	§ #script-processing-model
-	%S:el
+	%~script_e群:scripts
+	%~script_e:el
+	%旧-~script_e:oldCurrentScript
 	%結果:result
 	%~node:node
 	%複製:copy
@@ -695,7 +697,7 @@ patch::::パッチ
 	%~URL:url
 	%~URL:urlString
 	%基底~URL:base URL
-	%~script群:scripts
+	%古典~script:script
 	%文書:document 
 	%符号化法:encoding
 	%~script種別:-
@@ -725,6 +727,7 @@ patch::::パッチ
 	%同胞:sibling
 	%準拠な~script~URL:compliantScriptURL
 	%準拠な~script:compliantScript
+	%意図される文書:intendedDocument
 
 	●fetch／network／保安
 	事前~fetching:prefetching
@@ -735,6 +738,7 @@ load:
 	阻止される^i:Blocked
 	~stream法:streaming
 投機:speculation::~
+投機的:speculative::~
 安全性:safety:~
 感受性:susceptibility:~
 	高い感受性:highly susceptible
@@ -2548,11 +2552,9 @@ The static supports(type) method steps are:
 </p>
 <ol>
 	<li>
-~IF［
+~RET ~IS［
 %type ~IN { `classic^l, `module^l, `importmap^l, `speculationrules^l }
 ］
-⇒
-~RET ~T
 ◎
 If type is "classic", then return true.
 ◎
@@ -2561,9 +2563,6 @@ If type is "module", then return true.
 If type is "importmap", then return true.
 ◎
 If type is "speculationrules", then return true.
-</li>
-	<li>
-~RET ~F
 ◎
 Return false.
 </li>
@@ -2767,7 +2766,7 @@ MIME type checking for module scripts is strict. In order for the fetch of the J
 
 <p>
 各 `script$e 要素には、
-その各種 状態を~~保持するものとして，次に挙げるものが結付けられる：
+次に挙げるものが結付けられる：
 ◎
 A script element has several associated pieces of state.
 </p>
@@ -2779,7 +2778,7 @@ A script element has several associated pieces of state.
 A script element has a parser document,＼
 </dt>
 	<dd>
-~NULL ／`文書$
+~NULL ／ある`文書$
 — 初期~時は ~NULL とする。
 ◎
 which is either null or a Document, initially null.＼
@@ -2802,7 +2801,7 @@ It is set by the HTML parser and the XML parser on script elements they insert, 
 A script element has a preparation-time document,＼
 </dt>
 	<dd>
-~NULL ／`文書$
+~NULL ／ある`文書$
 — 初期~時は ~NULL とする。
 ◎
 which is either null or a Document, initially null.＼
@@ -2810,9 +2809,37 @@ which is either null or a Document, initially null.＼
 	<dd>
 これは、
 当の要素が`~script要素を準備する$間に他の文書へ移動された場合に，
-`~script要素を実行する$のを防止するために利用される。
+`~script要素を実行する$ことを防止するために利用される。
 ◎
 It is used to prevent scripts that move between documents during preparation from executing.
+</dd>
+
+	<dt>
+`意図される文書@scE
+◎
+A script element has an intended document,＼
+</dt>
+	<dd>
+~NULL／ある`文書$
+— 初期~時は ~NULL とする。
+◎
+which is either null or a Document, initially null.＼
+</dd>
+	<dd>
+［
+`~HTML構文解析器$／`~XML構文解析器$
+］は、
+自身が挿入した `script$e 要素に対し，［
+それがどの`文書$内で実行するものと期待されるか
+］を追跡するため，これを設定する
+— 当の`~script要素を準備する$前に，
+当の要素が異なる文書へ移動された場合、
+その実行を防止するよう。
+これは、
+当の要素が準備-済みになったとき，
+~NULL に設定し直される。
+◎
+It is set by the HTML parser and the XML parser on script elements they insert to track the Document in which the script is expected to execute, preventing execution if the element is moved to a different document before the parser prepares it. It is reset to null when the element is prepared.
 </dd>
 
 	<dt>
@@ -2821,7 +2848,7 @@ It is used to prevent scripts that move between documents during preparation fro
 A script element has a force async＼
 </dt>
 	<dd>
-真偽値
+ある真偽値
 — 初期~時は ~T とする。
 ◎
 boolean, initially true.＼
@@ -2836,14 +2863,13 @@ boolean, initially true.＼
 当の要素が［
 `~HTML構文解析器$／`~XML構文解析器$
 ］により挿入されたとき
-（`~HTML構文解析器$の`~scripting~mode$が `素片$i をとるときを除いて）
 </li>
 			<li>
 当の要素に `async$a 内容~属性が追加されたとき
 </li>
 		</ul>
 ◎
-It is set to false by the HTML parser and the XML parser on script elements they insert (except when the HTML parser's scripting mode is Fragment), and when the element gets an async content attribute added.
+It is set to false by the HTML parser and the XML parser on script elements they insert, and when the element gets an async content attribute added.
 </dd>
 
 	<dt>
@@ -2852,7 +2878,7 @@ It is set to false by the HTML parser and the XML parser on script elements they
 A script element has a from an external file＼
 </dt>
 	<dd>
-真偽値
+ある真偽値
 — 初期~時は ~F とする。
 ◎
 boolean, initially false.＼
@@ -2870,7 +2896,7 @@ It is determined when the script is prepared, based on the src attribute of the 
 A script element has a ready to be parser-executed＼
 </dt>
 	<dd>
-真偽値
+ある真偽値
 — 初期~時は ~F とする。
 ◎
 boolean, initially false.＼
@@ -2888,7 +2914,7 @@ This is used only used for elements that are also parser-inserted, to let the pa
 A script element has an already started＼
 </dt>
 	<dd>
-真偽値
+ある真偽値
 — 初期~時は ~F とする。
 ◎
 boolean, initially false.
@@ -2900,7 +2926,7 @@ boolean, initially false.
 A script element has a delaying the load event＼
 </dt>
 	<dd>
-真偽値
+ある真偽値
 — 初期~時は ~F とする。
 ◎
 boolean, initially false.
@@ -2939,11 +2965,11 @@ A script element has a result,＼
 次に挙げるいずれか
 — 初期~時は `未初期化^i とする
 ⇒＃
-`未初期化^i,
+`未初期化^i
 ~NULL （~errorを表現する）,
-`~script$,
-`~import~map構文解析-結果$,
-`投機~規則~群の構文解析-結果$
+ある`~script$,
+ある`~import~map構文解析-結果$,
+ある`投機~規則~群の構文解析-結果$
 ◎
 which is either "uninitialized", null (representing an error), a script, an import map parse result, or a speculation rules parse result. It is initially "uninitialized".
 </dd>
@@ -2954,7 +2980,8 @@ which is either "uninitialized", null (representing an error), a script, an impo
 A script element has steps to run when the result is ready,＼
 </dt>
 	<dd>
-手続き／ ~NULL
+~NULL ／
+ある手続き
 — 初期~時は ~NULL とする。
 ◎
 which are a series of steps or null, initially null.＼
@@ -2966,33 +2993,33 @@ which are a series of steps or null, initially null.＼
 `~script要素を準備済みにする@
 ~algoは、
 所与の
-( `script$e 要素 %S, %結果 )
+( `script$e 要素 %~script_e, %結果 )
 に対し
 ◎
 To mark as ready a script element el given a result:
 </p>
 <ol>
 	<li>
-%S の`結果$scE ~SET %結果
+%~script_e の`結果$scE ~SET %結果
 ◎
 Set el's result to result.
 </li>
 	<li>
 ~IF［
-%S の`結果は準備済み時の手続き$scE ~NEQ ~NULL
+%~script_e の`結果は準備済み時の手続き$scE ~NEQ ~NULL
 ］
 ⇒
-%S の`結果は準備済み時の手続き$scE()
+%~script_e の`結果は準備済み時の手続き$scE()
 ◎
 If el's steps to run when the result is ready are not null, then run them.
 </li>
 	<li>
-%S の`結果は準備済み時の手続き$scE ~SET ~NULL
+%~script_e の`結果は準備済み時の手続き$scE ~SET ~NULL
 ◎
 Set el's steps to run when the result is ready to null.
 </li>
 	<li>
-%S の`~load~eventを遅延しているか$scE ~SET ~F
+%~script_e の`~load~eventを遅延しているか$scE ~SET ~F
 ◎
 Set el's delaying the load event to false.
 </li>
@@ -3002,22 +3029,31 @@ Set el's delaying the load event to false.
 <hr>
 
 <p>
-`script$e 要素 %S は、
-次を満たすならば，
-`暗黙的に具現化を阻む能性$があるとする
-⇒
+`script$e 要素は、
+~AND↓ を満たすならば，
+`暗黙的に具現化を阻む能性$があるとする：
+◎
+A script element el is implicitly potentially render-blocking if＼
+</p>
+<ul>
+	<li>
+その`種別$scE ~EQ `classic^l
+◎
+el's type is "classic",＼
+</li>
+	<li>
+その`構文解析器~文書$scE ~NEQ ~NULL
+◎
+el is parser-inserted,＼
+</li>
+	<li>
 ［
-%S の`種別$scE ~EQ `classic^l
-］~AND［
-%S の`構文解析器~文書$scE ~NEQ ~NULL
-］~AND［
-%S は［
 `async$a, `defer$a
 ］どちらの属性も有さない
-］
 ◎
-A script element el is implicitly potentially render-blocking if el's type is "classic", el is parser-inserted, and el does not have an async or defer attribute.
-</p>
+and el does not have an async or defer attribute.
+</li>
+</ul>
 
 <p class="algo">
 `script$e 要素~用の`~clone時の手続き$は、
@@ -3031,17 +3067,17 @@ The cloning steps for script elements given node, copy, and subtree are to set c
 </p>
 
 <p>
-`script$e 要素 %S に `async$a 属性が追加されたときは、
-%S の`非同期cを強制するか$scEを ~F に設定するモノトスル。
+`script$e 要素に `async$a 属性が追加されたときは、
+その`非同期cを強制するか$scEを ~F に設定するモノトスル。
 ◎
 When an async attribute is added to a script element el, the user agent must set el's force async to false.
 </p>
 
 <p>
-`script$e 要素 %S が［
+`script$e 要素が［
 その`~load~eventを遅延しているか$scE ~EQ ~T
 ］を満たしている間は、
-%S の`準備~時点の文書$scEの`~load~eventを遅延する$モノトスル。
+その`準備~時点の文書$scEの`~load~eventを遅延する$モノトスル。
 ◎
 Whenever a script element el's delaying the load event is true, the user agent must delay the load event of el's preparation-time document.
 </p>
@@ -3145,14 +3181,14 @@ Set removedNode's result to null.
 
 <div class="algo">
 <p>
-`script$e 要素 %要素【！changedNode】 用の`子~群~変更-時の手続き$は：
+`script$e 要素 %~script_e【！changedNode】 用の`子~群~変更-時の手続き$は：
 ◎
 The script children changed steps given changedNode are:
 </p>
 <ol>
 	<li>
 ~IF［
-%要素【！the script element】 は`接続されて$いない
+%~script_e【！the script element】 は`接続されて$いない
 ］
 ⇒
 ~RET
@@ -3160,7 +3196,7 @@ The script children changed steps given changedNode are:
 If the script element is not connected, then return.
 </li>
 	<li>
-`script$e 用の`~HTML要素~接続~後の手続き$( %要素【！changedNode】 )
+`script$e 用の`~HTML要素~接続~後の手続き$( %~script_e【！changedNode】 )
 ◎
 Run the script HTML element post-connection steps, given changedNode.
 </li>
@@ -3256,7 +3292,7 @@ The following attribute change steps, given element, localName, oldValue, value,
 `~script要素を準備する@
 ~algoは、
 所与の
-( `script$e 要素 %S )
+( `script$e 要素 %~script_e )
 に対し：
 ◎
 To prepare the script element given a script element el:
@@ -3264,7 +3300,7 @@ To prepare the script element given a script element el:
 <ol>
 	<li>
 ~IF［
-%S の`すでに開始したか$scE ~EQ ~T
+%~script_e の`すでに開始したか$scE ~EQ ~T
 ］
 ⇒
 ~RET
@@ -3272,20 +3308,20 @@ To prepare the script element given a script element el:
 If el's already started is true, then return.
 </li>
 	<li>
-%構文解析器~文書 ~LET %S の`構文解析器~文書$scE
+%構文解析器~文書 ~LET %~script_e の`構文解析器~文書$scE
 ◎
 Let parser document be el's parser document.
 </li>
 	<li>
 <p>
-%S の`構文解析器~文書$scE ~SET ~NULL
+%~script_e の`構文解析器~文書$scE ~SET ~NULL
 ◎
 Set el's parser document to null.
 </p>
 
 <p class="note">注記：
 この段は、［
-`構文解析器により挿入された$ `script$e 要素を当の構文解析器が走らせようと試行して失敗した場合
+`構文解析器により挿入された$ `script$e 要素を当の構文解析器が走らすよう試行して失敗した場合
 （例： 空あるいは, 未~supportな~scripting言語を指定していた）
 ］に，後で［
 別の~scriptがそれを変異させて再度~走らす
@@ -3295,21 +3331,31 @@ This is done so that if parser-inserted script elements fail to run when the par
 </p>
 	</li>
 	<li>
+%意図される文書 ~LET %~script_e の`意図される文書$scE
+◎
+Let intendedDocument be el's intended document.
+</li>
+	<li>
+%~script_e の`意図される文書$scE ~SET ~NULL
+◎
+Set el's intended document to null.
+</li>
+	<li>
 <p>
 ~IF［
 %構文解析器~文書 ~NEQ ~NULL
 ］~AND［
-%S は `async$a 属性を有さない
+%~script_e は `async$a 属性を有さない
 ］
 ⇒
-%S の`非同期cを強制するか$scE ~SET ~T
+%~script_e の`非同期cを強制するか$scE ~SET ~T
 ◎
 If parser document is non-null and el does not have an async attribute, then set el's force async to true.
 </p>
 
 <p class="note">注記：
 この段は、［
-`構文解析器により挿入された$ `script$e 要素を当の構文解析器が走らせようと試行して失敗したが、
+`構文解析器により挿入された$ `script$e 要素を当の構文解析器が走らすよう試行して失敗したが、
 他の~scriptが動的にそれを更新した後に，後で実行された場合
 ］に［
 `async$a 属性が設定されていなくとも，
@@ -3320,13 +3366,13 @@ This is done so that if a parser-inserted script element fails to run when the p
 </p>
 	</li>
 	<li>
-%~source~text ~LET %S の`子~text内容$
+%~source~text ~LET %~script_e の`子~text内容$
 ◎
 Let source text be el's child text content.
 </li>
 	<li>
 %src ~LET ［
-%S は `src$a 属性を有するならば その値 ／
+%~script_e は `src$a 属性を有するならば その値 ／
 ~ELSE_ ε
 ］
 ◎
@@ -3344,7 +3390,7 @@ If el has no src attribute, and source text is the empty string, then return.
 </li>
 	<li>
 ~IF［
-%S は`接続されて$いない
+%~script_e は`接続されて$いない
 ］
 ⇒
 ~RET
@@ -3357,21 +3403,21 @@ If el is not connected, then return.
 ↓</li>
 	<li>
 ~IF［
-%S は `type$a 属性を有する
+%~script_e は `type$a 属性を有する
 ］
 ⇒
-%種別~文字列 ~SET %S の `type$a 属性の値
+%種別~文字列 ~SET %~script_e の `type$a 属性の値
 ◎
 ↓</li>
 	<li>
 <p>
 ~ELIF［
-%S は `language$a 属性を有する
+%~script_e は `language$a 属性を有する
 ］：
 </p>
 		<ol>
 			<li>
-%種別~文字列 ~SET %S の `language$a 属性の値
+%種別~文字列 ~SET %~script_e の `language$a 属性の値
 </li>
 			<li>
 ~IF［
@@ -3412,7 +3458,7 @@ The language attribute is never conforming, and is always ignored if there is a 
 %種別~文字列 は`~JS~MIME型に~essence合致-$する
 ］
 ⇒
-%S の`種別$scE ~SET `classic^l
+%~script_e の`種別$scE ~SET `classic^l
 ◎
 ↑
 ◎
@@ -3432,10 +3478,10 @@ If the script block's type string is a JavaScript MIME type essence match, then 
 ］
 ⇒
 ~RET
-（実行される~scriptはなく， %S の`種別$scEは ~NULL のまま。）
+（実行される~scriptはなく， %~script_e の`種別$scEは ~NULL のまま。）
 </li>
 			<li>
-%S の`種別$scE ~SET %種別~文字列
+%~script_e の`種別$scE ~SET %種別~文字列
 </li>
 		</ol>
 ◎
@@ -3452,43 +3498,43 @@ Otherwise, return. (No script is executed, and el's type is left as null.)
 %構文解析器~文書 ~NEQ ~NULL
 ］
 ⇒＃
-%S の`構文解析器~文書$scE ~SET %構文解析器~文書；
-%S の`非同期cを強制するか$scE ~SET ~F
+%~script_e の`構文解析器~文書$scE ~SET %構文解析器~文書；
+%~script_e の`非同期cを強制するか$scE ~SET ~F
 ◎
 If parser document is non-null, then set el's parser document back to parser document and set el's force async to false.
 </li>
 	<li>
 ~Assert：
-%S の`構文解析器~文書$scE ~EQ %構文解析器~文書
+%~script_e の`構文解析器~文書$scE ~EQ %構文解析器~文書
 【この段は、この訳による補完。】
 </li>
 	<li id="script-processing-start">
-%S の`すでに開始したか$scE ~SET ~T
+%~script_e の`すでに開始したか$scE ~SET ~T
 ◎
 Set el's already started to true.
 </li>
 	<li>
-%文書 ~LET %S の`~node文書$
+%文書 ~LET %~script_e の`~node文書$
 ◎
 ↓</li>
 	<li>
-%S の`準備~時点の文書$scE ~SET %文書
+%~script_e の`準備~時点の文書$scE ~SET %文書
 ◎
 Set el's preparation-time document to its node document.
 </li>
 	<li>
 ~IF［
-%構文解析器~文書 ~NIN { ~NULL, %文書【！%S の`準備~時点の文書$scE】 }
+%意図される文書 ~NIN { ~NULL, %文書【！%~script_e の`準備~時点の文書$scE】 }
 ］
 ⇒
 ~RET
 ◎
-If parser document is non-null, and parser document is not equal to el's preparation-time document, then return.
+If intendedDocument is non-null and intendedDocument is not el's preparation-time document, then return.
 </li>
 	<li id="script-processing-noscript">
 <p>
 ~IF［
-%S 用の`~scriptingは不能化されて$いる
+%~script_e 用の`~scriptingは不能化されて$いる
 ］
 ⇒
 ~RET
@@ -3528,13 +3574,13 @@ The definition of scripting is disabled means that, amongst others, the followin
 
 	</li>
 	<li>
-%種別 ~LET %S の`種別$scE
+%種別 ~LET %~script_e の`種別$scE
 ◎
 ↓</li>
 	<li>
 <p>
 ~IF［
-%S は `nomodule$a 内容~属性を有する
+%~script_e は `nomodule$a 内容~属性を有する
 ］~AND［
 %種別 ~EQ `classic^l
 ］
@@ -3567,7 +3613,7 @@ Let cspType be "script speculationrules" if el's type is "speculationrules"; oth
 ］
 ⇒
 ~IF［
-`要素における~inline型の挙動は~CSPにより阻止されるべきか？$( %S, %~CSP種別, %~source~text )
+`要素における~inline型の挙動は~CSPにより阻止されるべきか？$( %~script_e, %~CSP種別, %~source~text )
 `CSP$r
 の結果 ~EQ `阻止される^i
 ］
@@ -3581,14 +3627,14 @@ If el does not have a src content attribute, and the Should element's inline beh
 ~IF［
 %種別 ~EQ `classic^l
 ］~AND［
-%S は `event$a 属性を有する
+%~script_e は `event$a 属性を有する
 ］~AND［
-%S は `for＠~HTMLobs#attr-script-for$a 属性を有する
+%~script_e は `for＠~HTMLobs#attr-script-for$a 属性を有する
 ］：
 </p>
 		<ol>
 			<li>
-%event ~LET `~ASCII小文字~化する$( `前後の~ASCII空白~列を剥ぐ$( %S の `event$a 属性の値 ) )
+%event ~LET `~ASCII小文字~化する$( `前後の~ASCII空白~列を剥ぐ$( %~script_e の `event$a 属性の値 ) )
 </li>
 			<li>
 ~IF［
@@ -3598,7 +3644,7 @@ If el does not have a src content attribute, and the Should element's inline beh
 ~RET
 </li>
 			<li>
-%for ~LET `~ASCII小文字~化する$( `前後の~ASCII空白~列を剥ぐ$( %S の `for＠~HTMLobs#attr-script-for$a 属性の値 ) )
+%for ~LET `~ASCII小文字~化する$( `前後の~ASCII空白~列を剥ぐ$( %~script_e の `for＠~HTMLobs#attr-script-for$a 属性の値 ) )
 </li>
 			<li>
 ~IF［
@@ -3619,7 +3665,7 @@ If el has an event attribute and a for attribute, and el's type is "classic":
 	<li id="script-processing-encoding">
 <p>
 %符号化法 ~LET ［［
-%S は `charset$a 属性を有していて［
+%~script_e は `charset$a 属性を有していて［
 `~labelから符号化法を取得する$( その属性~値 ) の結果 ~NEQ `失敗^i
 ］］ならば その結果 ／
 ~ELSE_ %文書 の`符号化法$doc
@@ -3640,24 +3686,24 @@ If el's type is "module", this encoding will be ignored.
 </p>
 	</li>
 	<li>
-%古典~script~CORS設定 ~LET %S の `crossorigin$a 内容~属性の現在の状態
+%古典~script~CORS設定 ~LET %~script_e の `crossorigin$a 内容~属性の現在の状態
 ◎
 Let classic script CORS setting be the current state of el's crossorigin content attribute.
 </li>
 	<li>
 %~module~script資格証~mode ~LET
-%S の `crossorigin$a 内容~属性~用の`~CORS設定群~属性の資格証~mode$
+%~script_e の `crossorigin$a 内容~属性~用の`~CORS設定群~属性の資格証~mode$
 ◎
 Let module script credentials mode be the CORS settings attribute credentials mode for el's crossorigin content attribute.
 </li>
 	<li>
-%暗号用~nonce ~LET %S の `CryptographicNonce$sl 内部~slotの値
+%暗号用~nonce ~LET %~script_e の `CryptographicNonce$sl 内部~slotの値
 ◎
 Let cryptographic nonce be el's [[CryptographicNonce]] internal slot's value.
 </li>
 	<li>
 %完全性~metadata ~LET ［
-%S は `integrity$a 属性を有するならば その値 ／
+%~script_e は `integrity$a 属性を有するならば その値 ／
 ~ELSE_ 空~文字列
 ］
 ◎
@@ -3666,12 +3712,12 @@ If el has an integrity attribute, then let integrity metadata be that attribute'
 Otherwise, let integrity metadata be the empty string.
 </li>
 	<li>
-%~referrer施策 ~LET %S の `referrerpolicy$a 内容~属性の現在の状態
+%~referrer施策 ~LET %~script_e の `referrerpolicy$a 内容~属性の現在の状態
 ◎
 Let referrer policy be the current state of el's referrerpolicy content attribute.
 </li>
 	<li>
-%~fetch優先度 ~LET %S の `fetchpriority$a 内容~属性の現在の状態
+%~fetch優先度 ~LET %~script_e の `fetchpriority$a 内容~属性の現在の状態
 ◎
 Let fetch priority be the current state of el's fetchpriority content attribute.
 </li>
@@ -3721,7 +3767,7 @@ If el's type is "importmap" or "speculationrules", then＼
 				<ol>
 					<li>
 <p>
-`要素~taskを~queueする$( `~DOM操作~task~source$, %S, 次の手続き )
+`要素~taskを~queueする$( `~DOM操作~task~source$, %~script_e, 次の手続き )
 ◎
 queue an element task on the DOM manipulation task source given el to＼
 </p>
@@ -3729,7 +3775,7 @@ queue an element task on the DOM manipulation task source given el to＼
 <div class="algo">
 手続きは
 ⇒
-`~eventを発火する$( %S, `error$et )
+`~eventを発火する$( %~script_e, `error$et )
 ◎
 fire an event named error at el,＼
 </div>
@@ -3767,7 +3813,7 @@ If src is the empty string, then＼
 				<ol>
 					<li>
 <p>
-`要素~taskを~queueする$( `~DOM操作~task~source$, %S, 次の手続き )
+`要素~taskを~queueする$( `~DOM操作~task~source$, %~script_e, 次の手続き )
 ◎
 queue an element task on the DOM manipulation task source given el to＼
 </p>
@@ -3775,7 +3821,7 @@ queue an element task on the DOM manipulation task source given el to＼
 <div class="algo">
 手続きは
 ⇒
-`~eventを発火する$( %S, `error$et )
+`~eventを発火する$( %~script_e, `error$et )
 ◎
 fire an event named error at el,＼
 </div>
@@ -3788,7 +3834,7 @@ and return.
 				</ol>
 			</li>
 			<li>
-%S の`外部~fileか$scE ~SET ~T
+%~script_e の`外部~fileか$scE ~SET ~T
 ◎
 Set el's from an external file to true.
 </li>
@@ -3808,7 +3854,7 @@ If url is failure, then＼
 				<ol>
 					<li>
 <p>
-`要素~taskを~queueする$( `~DOM操作~task~source$, %S, 次の手続き )
+`要素~taskを~queueする$( `~DOM操作~task~source$, %~script_e, 次の手続き )
 ◎
 queue an element task on the DOM manipulation task source given el to＼
 </p>
@@ -3816,7 +3862,7 @@ queue an element task on the DOM manipulation task source given el to＼
 <div class="algo">
 手続きは
 ⇒
-`~eventを発火する$( %S, `error$et )
+`~eventを発火する$( %~script_e, `error$et )
 ◎
 fire an event named error at el,＼
 </div>
@@ -3830,21 +3876,21 @@ and return.
 			</li>
 			<li>
 ~IF［
-%S には`具現化を阻む能性$がある
+%~script_e には`具現化を阻む能性$がある
 ］
 ⇒
-`具現化を阻む$( %S )
+`具現化を阻む$( %~script_e )
 ◎
 If el is potentially render-blocking, then block rendering on el.
 </li>
 			<li>
-%S の`~load~eventを遅延しているか$scE ~SET ~T
+%~script_e の`~load~eventを遅延しているか$scE ~SET ~T
 ◎
 Set el's delaying the load event to true.
 </li>
 			<li>
 ~IF［
-%S は現在`具現化を阻んで$いる
+%~script_e は現在`具現化を阻んで$いる
 ］
 ⇒
 %~option群 の`具現化を阻んでいるか$sfO ~SET ~T
@@ -3857,7 +3903,7 @@ If el is currently render-blocking, then set options's render-blocking to true.
 ( %結果 )
 に対し，次を走らす手続き
 ⇒
-`~script要素を準備済みにする$( %S, %結果 )
+`~script要素を準備済みにする$( %~script_e, %結果 )
 ◎
 Let onComplete given result be the following steps:
 • Mark as ready el given result.
@@ -3893,7 +3939,7 @@ Switch on el's type:
 						<ol>
 							<li>
 ~IF［
-%S は `integrity$a 属性を有さない
+%~script_e は `integrity$a 属性を有さない
 ］
 ⇒
 %~option群 の`完全性~metadata$sfO ~SET `~module完全性~metadataを解決する$( %~URL, %設定群~obj )
@@ -3921,14 +3967,14 @@ For performance reasons, user agents＼
 </p>
 				<ul>
 					<li>
-%S の `src$a 属性が設定され次第，すぐに［
+%~script_e の `src$a 属性が設定され次第，すぐに［
 古典~script／~module~graph
 ］の~fetchingを（上に定義したとおりに）開始してもヨイ
-— ~~実際に %S が`接続され$る
-（かつ，それまでは %S の `crossorigin$a 属性の値は変更されない）
+— ~~実際に %~script_e が`接続され$る
+（かつ，それまでは %~script_e の `crossorigin$a 属性の値は変更されない）
 まで待つことなく。
 いずれにせよ，
-%S が`接続され$たなら、
+%~script_e が`接続され$たなら、
 この段に述べたとおりに，読込nを開始するモノトスル。
 ◎
 may start fetching the classic script or module graph (as defined above) as soon as the src attribute is set, instead, in the hope that el will become connected (and that the crossorigin attribute won't change value in the meantime). Either way, once el becomes connected, the load must have started as described in this step.＼
@@ -3939,12 +3985,12 @@ may start fetching the classic script or module graph (as defined above) as soon
 </p>
 						<ul>
 							<li>
-%S は、
+%~script_e は、
 ~~実際には，`接続され$なかった
 </li>
 							<li>
-%S は文書~内に挿入されたが、
-それまでに %S の［
+%~script_e は文書~内に挿入されたが、
+それまでに %~script_e の［
 `src$a ／ `crossorigin$a
 ］属性が動的に変更された
 </li>
@@ -3989,7 +4035,7 @@ Switch on el's type:
 </p>
 						<ol>
 							<li>
-%~script ~LET `古典~scriptを作成する$( ↓ )
+%古典~script ~LET `古典~scriptを作成する$( ↓ )
 ⇒＃
 %~source~text,
 %設定群~obj,
@@ -3999,7 +4045,7 @@ Switch on el's type:
 Let script be the result of creating a classic script using source text, settings object, base URL, and options.
 </li>
 							<li>
-`~script要素を準備済みにする$( %S, %~script )
+`~script要素を準備済みにする$( %~script_e, %古典~script )
 ◎
 Mark as ready el given script.
 </li>
@@ -4013,21 +4059,21 @@ Mark as ready el given script.
 </p>
 						<ol>
 							<li>
-%S の`~load~eventを遅延しているか$scE ~SET ~T
+%~script_e の`~load~eventを遅延しているか$scE ~SET ~T
 ◎
 Set el's delaying the load event to true.
 </li>
 							<li>
 <p>
 ~IF［
-%S には`具現化を阻む能性$がある
+%~script_e には`具現化を阻む能性$がある
 ］：
 ◎
 If el is potentially render-blocking:
 </p>
 								<ol>
 									<li>
-`具現化を阻む$( %S )
+`具現化を阻む$( %~script_e )
 ◎
 Block rendering on el.
 </li>
@@ -4058,7 +4104,7 @@ Fetch an inline module script graph, given source text, base URL, settings objec
 ( %結果 )
 に対し
 ⇒
-`要素~taskを~queueする$( `~network用~task~source$, %S, 次の手続き )
+`要素~taskを~queueする$( `~network用~task~source$, %~script_e, 次の手続き )
 ◎
 the following steps given result:
 • Queue an element task on the networking task source given el to perform＼
@@ -4067,7 +4113,7 @@ the following steps given result:
 <div class="algo">
 手続きは
 ⇒
-`~script要素を準備済みにする$( %S, %結果 )
+`~script要素を準備済みにする$( %~script_e, %結果 )
 ◎
 the following steps:
 • Mark as ready el given result.
@@ -4100,7 +4146,7 @@ Queueing a task here means that, even if the inline module script has no depende
 Let result be the result of creating an import map parse result given source text and base URL.
 </li>
 							<li>
-`~script要素を準備済みにする$( %S, %結果 )
+`~script要素を準備済みにする$( %~script_e, %結果 )
 ◎
 Mark as ready el given result.
 </li>
@@ -4119,7 +4165,7 @@ Mark as ready el given result.
 Let result be the result of creating a speculation rules parse result given source text and el's node document.
 </li>
 							<li>
-`~script要素を準備済みにする$( %S, %結果 )
+`~script要素を準備済みにする$( %~script_e, %結果 )
 ◎
 Mark as ready el given result.
 </li>
@@ -4144,45 +4190,45 @@ If el's type is "classic" and el has a src attribute, or el's type is "module":
 		<ol>
 			<li>
 ~Assert：
-%S の`結果$scE ~EQ `未初期化^i
+%~script_e の`結果$scE ~EQ `未初期化^i
 ◎
 Assert: el's result is "uninitialized".
 </li>
 			<li id="script-processing-src">
 <p id="script-processing-module-async">
 ~IF［
-%S は `async$a 属性を有する
+%~script_e は `async$a 属性を有する
 ］~OR［
-%S の`非同期cを強制するか$scE ~EQ ~T
+%~script_e の`非同期cを強制するか$scE ~EQ ~T
 ］：
 ◎
 If el has an async attribute or el's force async is true:
 </p>
 				<ol>
 					<li>
-%~script群 ~LET %S の`準備~時点の文書$scEの`アリな限りすぐに実行される~scriptたちが成す集合$
+%~script_e群 ~LET %~script_e の`準備~時点の文書$scEの`アリな限りすぐに実行される~scriptたちが成す集合$
 ◎
 Let scripts be el's preparation-time document's set of scripts that will execute as soon as possible.
 </li>
 					<li>
-%~script群 に %S を`付加する$set
+%~script_e群 に %~script_e を`付加する$set
 ◎
 Append el to scripts.
 </li>
 					<li class="algo">
 <p>
-%S の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き：
+%~script_e の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き：
 ◎
 Set el's steps to run when the result is ready to the following:
 </p>
 						<ol>
 							<li>
-`~script要素を実行する$( %S )
+`~script要素を実行する$( %~script_e )
 ◎
 Execute the script element el.
 </li>
 							<li>
-%~script群 から %S を`除去する$
+%~script_e群 から %~script_e を`除去する$
 ◎
 Remove el from scripts.
 </li>
@@ -4200,25 +4246,25 @@ Otherwise, if el is not parser-inserted:
 </p>
 				<ol>
 					<li>
-%~script群 ~LET %S の`準備~時点の文書$scEの`アリな限りすぐに順に実行される~scriptたちが成す~list$
+%~script_e群 ~LET %~script_e の`準備~時点の文書$scEの`アリな限りすぐに順に実行される~scriptたちが成す~list$
 ◎
 Let scripts be el's preparation-time document's list of scripts that will execute in order as soon as possible.
 </li>
 					<li>
-%~script群 に %S を`付加する$
+%~script_e群 に %~script_e を`付加する$
 ◎
 Append el to scripts.
 </li>
 					<li class="algo">
 <p>
-%S の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き：
+%~script_e の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き：
 ◎
 Set el's steps to run when the result is ready to the following:
 </p>
 						<ol>
 							<li>
 ~IF［
-%~script群[ 0 ] ~NEQ %S
+%~script_e群[ 0 ] ~NEQ %~script_e
 ］
 ⇒
 ~RET
@@ -4228,21 +4274,21 @@ If scripts[0] is not el, then abort these steps.
 							<li>
 <p>
 ~WHILE［
-%~script群 は空でない
+%~script_e群 は空でない
 ］~AND［
-%~script群[ 0 ] の`結果$scE ~NEQ `未初期化^i
+%~script_e群[ 0 ] の`結果$scE ~NEQ `未初期化^i
 ］：
 ◎
 While scripts is not empty, and scripts[0]'s result is not "uninitialized":
 </p>
 								<ol>
 									<li>
-`~script要素を実行する$( %~script群[ 0 ] )
+`~script要素を実行する$( %~script_e群[ 0 ] )
 ◎
 Execute the script element scripts[0].
 </li>
 									<li>
-%~script群 から %~script群[ 0 ] を`除去する$
+%~script_e群 から %~script_e群[ 0 ] を`除去する$
 ◎
 Remove scripts[0].
 </li>
@@ -4255,7 +4301,7 @@ Remove scripts[0].
 			<li id="script-processing-defer">
 <p id="script-processing-module-noasync-parser-inserted">
 ~ELIF［
-%S は `defer$a 属性を有する
+%~script_e は `defer$a 属性を有する
 ］~OR［
 %種別 ~EQ `module^l
 ］：
@@ -4264,14 +4310,14 @@ Otherwise, if el has a defer attribute or el's type is "module":
 </p>
 				<ol>
 					<li>
-%構文解析器~文書 の`文書の構文解析を完遂したとき実行されることになる~scriptたちが成す~list$に %S を`付加する$
+%構文解析器~文書 の`文書の構文解析を完遂したとき実行されることになる~scriptたちが成す~list$に %~script_e を`付加する$
 ◎
 Append el to its parser document's list of scripts that will execute when the document has finished parsing.
 </li>
 					<li class="algo">
-%S の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き
+%~script_e の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き
 ⇒
-%S の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
+%~script_e の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
 （当の構文解析器が，この~scriptの実行ngを取扱うことになる。）
 ◎
 Set el's steps to run when the result is ready to the following: set el's ready to be parser-executed to true. (The parser will handle executing the script.)
@@ -4286,19 +4332,19 @@ Otherwise:
 </p>
 				<ol>
 					<li>
-%構文解析器~文書 の`構文解析器を阻んでいる~script$ ~SET %S
+%構文解析器~文書 の`構文解析器を阻んでいる~script$ ~SET %~script_e
 ◎
 Set el's parser document's pending parsing-blocking script to el.
 </li>
 					<li>
-`具現化を阻む$( %S )
+`具現化を阻む$( %~script_e )
 ◎
 Block rendering on el.
 </li>
 					<li class="algo">
-%S の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き
+%~script_e の`結果は準備済み時の手続き$scE ~SET 次を走らす手続き
 ⇒
-%S の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
+%~script_e の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
 （当の構文解析器が，この~scriptの実行ngを取扱うことになる。）
 ◎
 Set el's steps to run when the result is ready to the following: set el's ready to be parser-executed to true. (The parser will handle executing the script.)
@@ -4316,7 +4362,7 @@ Otherwise:
 		<ol>
 			<li>
 ~Assert：
-%S の`結果$scE ~NEQ `未初期化^i
+%~script_e の`結果$scE ~NEQ `未初期化^i
 ◎
 Assert: el's result is not "uninitialized".
 </li>
@@ -4346,7 +4392,7 @@ el's parser document has a style sheet that is blocking scripts; and
 </li>
 					<li>
 <p>
-%S を作成した構文解析器は ~OR↓ を満たす：
+%~script_e を作成した構文解析器は ~OR↓ を満たす：
 </p>
 						<ul>
 							<li>
@@ -4371,12 +4417,12 @@ then:
 </p>
 				<ol>
 					<li>
-%構文解析器~文書 の`構文解析器を阻んでいる~script$ ~SET %S
+%構文解析器~文書 の`構文解析器を阻んでいる~script$ ~SET %~script_e
 ◎
 Set el's parser document's pending parsing-blocking script to el.
 </li>
 					<li>
-%S の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
+%~script_e の`構文解析器にて実行されるに準備済みか$scE ~SET ~T
 （当の構文解析器が，この~scriptの実行ngを取扱うことになる。）
 ◎
 Set el's ready to be parser-executed to true. (The parser will handle executing the script.)
@@ -4386,7 +4432,7 @@ Set el's ready to be parser-executed to true. (The parser will handle executing 
 			<li id="script-processing-inline">
 ~ELSE
 ⇒
-`~script要素を実行する$( %S )
+`~script要素を実行する$( %~script_e )
 — 他の~scriptがすでに実行-中にあっても，`即時$に
 ◎
 Otherwise, immediately execute the script element el, even if other scripts are already executing.
@@ -4409,7 +4455,7 @@ Otherwise, immediately execute the script element el, even if other scripts are 
 Each Document has a pending parsing-blocking script,＼
 </dt>
 	<dd>
-`script$e 要素／ ~NULL
+~NULL ／ある `script$e 要素
 — 初期~時は ~NULL とする。
 ◎
 which is a script element or null, initially null.
@@ -4456,24 +4502,24 @@ which is a list of script elements, initially empty.
 </dl>
 
 <p class="note">注記：
-ある構文解析器 %構文解析器 を阻んでいる `script$e 要素 %~script が［
+ある構文解析器 %構文解析器 を阻んでいる `script$e 要素 %~script_e が［
 通常に %構文解析器 を阻まなくなる
 ］前に別の`文書$へ移動された場合でも、［
 %構文解析器 を阻んでいる条件が，それ以上~適用されなくなる
 ］まで， %構文解析器 を阻み続ける
 （例：
-%~script が，構文解析-時には［
+%~script_e が，構文解析-時には［
 元の`文書$に`~scriptを阻んでいる~stylesheetが在る＠~HEmetadata#has-a-style-sheet-that-is-blocking-scripts$
 ］ことにより
 `構文解析器を阻んでいる~script$であった場合、［
 阻んでいる~stylesheetたちが読込まれる前に，
-%~script が別の`文書$へ移動された
+%~script_e が別の`文書$へ移動された
 ］としても，
-%~script は［
+%~script_e は［
 それらの~stylesheetすべてが読込まれる
 ］まで %構文解析器 を阻む
 — その時点で、
-%~script は実行され， %構文解析器 を阻まなくなる）。
+%~script_e は実行され， %構文解析器 を阻まなくなる）。
 ◎
 If a script element that blocks a parser gets moved to another Document before it would normally have stopped blocking that parser, it nonetheless continues blocking that parser until the condition that causes it to be blocking the parser no longer applies (e.g., if the script is a pending parsing-blocking script because the original Document has a style sheet that is blocking scripts when it was parsed, but then the script is moved to another Document before the blocking style sheet(s) loaded, the script still blocks the parser until the style sheets are all loaded, at which time the script executes and the parser is unblocked).
 </p>
@@ -4483,20 +4529,20 @@ If a script element that blocks a parser gets moved to another Document before i
 `~script要素を実行する@
 ~algoは、
 所与の
-( `script$e 要素 %S )
+( `script$e 要素 %~script_e )
 に対し：
 ◎
 To execute the script element given a script element el:
 </p>
 <ol>
 	<li>
-%文書 ~LET %S の`~node文書$
+%文書 ~LET %~script_e の`~node文書$
 ◎
 Let document be el's node document.
 </li>
 	<li>
 ~IF［
-%S の`準備~時点の文書$scE ~NEQ %文書
+%~script_e の`準備~時点の文書$scE ~NEQ %文書
 ］
 ⇒
 ~RET
@@ -4504,23 +4550,23 @@ Let document be el's node document.
 If el's preparation-time document is not equal to document, then return.
 </li>
 	<li>
-`具現化を阻まなくする$( %S )
+`具現化を阻まなくする$( %~script_e )
 ◎
 Unblock rendering on el.
 </li>
 	<li>
 ~IF［
-%S の`結果$scE ~EQ ~NULL
+%~script_e の`結果$scE ~EQ ~NULL
 ］
 ⇒
-`~eventを発火する$( %S, `error$et )；
+`~eventを発火する$( %~script_e, `error$et )；
 ~RET
 ◎
 If el's result is null, then fire an event named error at el, and return.
 </li>
 	<li>
 %~counterを増減するか ~LET ~IS［
-%S の`外部~fileか$scE ~EQ ~T
+%~script_e の`外部~fileか$scE ~EQ ~T
 ］~OR［
 %種別 ~EQ `module^l
 ］
@@ -4550,7 +4596,7 @@ Switch on el's type:
 </p>
 				<ol>
 					<li>
-%旧-~script要素 ~LET %文書 の `currentScript$m 属性の値
+%旧-~script_e ~LET %文書 の `currentScript$m 属性の値
 【！object was most recently set】
 ◎
 Let oldCurrentScript be the value to which document's currentScript object was most recently set.
@@ -4558,7 +4604,7 @@ Let oldCurrentScript be the value to which document's currentScript object was m
 					<li>
 <p>
 %文書 の`currentScript$m 属性 ~SET ［
-%S の`根$は`~shadow根$でないならば %S ／
+%~script_e の`根$は`~shadow根$でないならば %~script_e ／
 ~ELSE_ ~NULL
 ］
 ◎
@@ -4567,7 +4613,7 @@ If el's root is not a shadow root, then set document's currentScript attribute t
 
 <p class="note">注記：
 ここでは、
-%S が`文書~tree内$にあるかどうかは検査しない
+%~script_e が`文書~tree内$にあるかどうかは検査しない
 — `script$e 要素は，実行に先立って文書から除去されていることもあり、
 その局面でも依然として， `currentScript$m は それを指す必要があるので。
 ◎
@@ -4575,12 +4621,12 @@ This does not use the in a document tree check, as el could have been removed fr
 </p>
 					</li>
 					<li>
-`古典~scriptを走らす$( %S の`結果$scE )
+`古典~scriptを走らす$( %~script_e の`結果$scE )
 ◎
 Run the classic script given by el's result.
 </li>
 					<li>
-%文書 の`currentScript$m 属性 ~SET %旧-~script要素
+%文書 の`currentScript$m 属性 ~SET %旧-~script_e
 ◎
 Set document's currentScript attribute to oldCurrentScript.
 </li>
@@ -4598,7 +4644,7 @@ Set document's currentScript attribute to oldCurrentScript.
 Assert: document's currentScript attribute is null.
 </li>
 							<li>
-`~module~scriptを走らす$( %S の`結果$scE )
+`~module~scriptを走らす$( %~script_e の`結果$scE )
 ◎
 Run the module script given by el's result.
 </li>
@@ -4607,7 +4653,7 @@ Run the module script given by el's result.
 					<li>
 `importmap^l
 ⇒
-`~import~mapを登録する$( %S に`関連な大域~obj$, %S の`結果$scE )
+`~import~mapを登録する$( %~script_e に`関連な大域~obj$, %~script_e の`結果$scE )
 ◎
 "importmap"
 • Register an import map given el's relevant global object and el's result.
@@ -4615,7 +4661,7 @@ Run the module script given by el's result.
 					<li>
 `speculationrules^l
 ⇒
-`投機~規則~群を登録する$( %S に`関連な大域~obj$, %S の`結果$scE )
+`投機~規則~群を登録する$( %~script_e に`関連な大域~obj$, %~script_e の`結果$scE )
 ◎
 "speculationrules"
 • Register speculation rules given el's relevant global object and el's result.
@@ -4636,10 +4682,10 @@ Decrement the ignore-destructive-writes counter of document, if it was increment
 </li>
 	<li>
 ~IF［
-%S の`外部~fileか$scE ~EQ ~T
+%~script_e の`外部~fileか$scE ~EQ ~T
 ］
 ⇒
-`~eventを発火する$( %S, `load$et )
+`~eventを発火する$( %~script_e, `load$et )
 ◎
 If el's from an external file is true, then fire an event named load at el.
 </li>
@@ -5062,14 +5108,16 @@ This specification does not define how XSLT interacts with the script element. H
 ~browserが~DOMへの直な形式変換を実装する下で，
 `&lt;?xml-stylesheet?&gt;^c 処理命令により ~XSLT形式変換~programが誘発された場合、
 ~XSLT処理器により作成される各 `script$e 要素は，
-その`構文解析器~文書$scEを正しく設定した上で，
+その［
+`構文解析器~文書$scE, `意図される文書$scE
+］を正しく設定した上で，
 形式変換が生じるに伴って`即時$に, 文書~順序で
 （ただし，［
 `defer$a ／ `async$a
 ］による順序は除く）
 走らす必要がある。
 ◎
-When an XSLT transformation program is triggered by an &lt;?xml-stylesheet?&gt; processing instruction and the browser implements a direct-to-DOM transformation, script elements created by the XSLT processor need to have its parser document set correctly, and run in document order (modulo scripts marked defer or async), immediately, as the transformation is occurring.
+When an XSLT transformation program is triggered by an &lt;?xml-stylesheet?&gt; processing instruction and the browser implements a direct-to-DOM transformation, script elements created by the XSLT processor need to have their parser document and intended document set correctly, and run in document order (modulo scripts marked defer or async), immediately, as the transformation is occurring.
 </li>
 	<li>
 <p>
@@ -5291,12 +5339,14 @@ In a head element, if scripting is enabled for the noscript element
 				<ul>
 					<li>
 <p>
-`~HTML素片~構文解析~algo$を
-( `文脈~要素$V, %入力 )
-として
-( %noscript, %noscript の~text内容 )
-を与える下で呼出したとき、
-~AND↓ を満たす：
+次を遂行したとするとき…
+⇒
+`~HTML素片~構文解析~algo$( %noscript, %noscript の~text内容 )
+</p>
+
+<p>
+…とき，
+~AND↓ が満たされる：
 </p>
 						<ul>
 							<li>
@@ -5316,7 +5366,7 @@ In a head element, if scripting is enabled for the noscript element
 				</ul>
 
 ◎
-The noscript element must contain only text, except that invoking the HTML fragment parsing algorithm with the noscript element as the context element and the text contents as the input must result in a list of nodes that consists only of link, style, and meta elements that would be conforming if they were children of the noscript element, and no parse errors.
+The noscript element must contain only text, except that invoking the HTML fragment parsing algorithm with the noscript element as the target and the text contents as the input must result in a list of nodes that consists only of link, style, and meta elements that would be conforming if they were children of the noscript element, and no parse errors.
 </dd>
 		</dl>
 	</dd>
@@ -5414,12 +5464,12 @@ Make a list of every noscript element in the document. For every noscript elemen
 <p class="note">注記：
 上述の ひねくれた取扱いすべてが要求される
 — 歴史的な理由から、
-`~HTML構文解析器$による `noscript$e 要素に対する取扱いは，［
-構文解析器が呼出されたとき，
-当の要素の`~scripting~mode＠~HTMLparsing#scripting-mode$が `不能化される＠~HTMLparsing#scripting-mode-disabled$i であったかどうか
+`~HTML構文解析器$による `noscript$e 要素に対する取扱いは，
+当の構文解析器が呼出された時点における［
+その`~scriptingは不能化されたか$
 ］に応じて異なるので。
 ◎
-All these contortions are required because, for historical reasons, the noscript element is handled differently by the HTML parser based on whether scripting mode was Disabled when the parser was invoked.
+All these contortions are required because, for historical reasons, the noscript element is handled differently by the HTML parser based on whether scripting was disabled when the parser was invoked.
 </p>
 
 <p>
