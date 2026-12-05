@@ -117,8 +117,8 @@ return text;
 
 ●●options
 
-spec_date:2026-11-11
-trans_update:2026-11-21
+spec_date:2026-11-20
+trans_update:2026-12-04
 source_checked:260225
 page_state_key:HTML
 spec_status:LS
@@ -820,6 +820,7 @@ eH.~target:#event-handler-target
 ~event~handlerの現在の値を取得する:#getting-the-current-value-of-the-event-handler
 ~event~handlerを作動化する:#activate-an-event-handler
 ~event~handlerを非作動化する:#deactivate-an-event-handler
+~event~handlerを同期する:#synchronize-event-handlers
 すべての~event~listener／~event~handlerを消去する:#erase-all-event-listeners-and-handlers
 
 ~windowを反映する~body要素~event~handler集合:#window-reflecting-body-element-event-handler-set
@@ -997,8 +998,6 @@ ev.~composedか:~DOM4#composed-flag
 子~text内容:~DOM4#concept-child-text-content
 doc.~URL:~DOM4#concept-document-url
 	:~DOM4#concept-event-listener-invoke
-
-属性~変更-時の手続き:~DOM4#concept-element-attributes-change-ext
 接続されて:~DOM4#connected
 
 	●WEBIDL
@@ -1205,6 +1204,8 @@ sub.符号単位:~INFRA#code-unit-less-than
 ~WebAssembly~module~Record:~WASMESM#webassembly-module-record
 ~WebAssembly~moduleを構文解析する:~WASMESM#parse-a-webassembly-module
 
+要素における~inlineな型の挙動は~CSPにより阻止されるべきか？:~CSP3#should-block-inline
+
 ~URLは信用に価し得るか？:~SECURE-CONTEXT#potentially-trustworthy-url
 
 ~referrer施策:~REFERRER-POLICY#referrer-policy
@@ -1241,8 +1242,6 @@ x.制御-:~SW1#dfn-control
 全screen化~手続き:~FULLSCREEN#run-the-fullscreen-steps
 
 上端~層からの除去を処理する:~CSSPOS4#process-top-layer-removals
-
-要素における~inline型の挙動は~CSPにより阻止されるべきか？:~CSP3#should-block-inline
 
 遊休期間を開始する:~REQUESTIDLECALLBACK#dfn-start-an-idle-period
 	~REQUESTIDLECALLBACK#start-an-idle-period-algorithm
@@ -1730,6 +1729,9 @@ as:
 	%属性~群:attributes
 	%構文~error:syntaxError
 	%所在:location
+	%要素:element
+	%名前:name
+	%値:value
 	%~worker~obj:workerObject
 	%取消されなかったか:notCanceled
 	%~MIME型:mimeType
@@ -17627,31 +17629,21 @@ Event handler content attributes, when specified, must contain valid JavaScript 
 
 <div class="algo">
 <p>
-`~event~handler内容~属性$と`~event~handler$とを同期するため、
-`属性~変更-時の手続き$ `DOM$r が利用される
-— それは、
+`~event~handlerを同期する@
+~algoは、
 所与の
-( %局所~名, %旧-値, %値, %名前空間 )
+( 要素 %要素, 文字列 %名前, ［
+文字列／~NULL
+］ %値 )
 に対し：
 ◎
-The following attribute change steps are used to synchronize between event handler content attributes and event handlers: [DOM]
+To synchronize event handlers given an element element, a string name, and a string or null value:
 </p>
 <ol>
 	<li>
-~IF［
-%名前空間 ~NEQ ~NULL
-］~OR［
-%局所~名 ~NEQ %要素 上の`~event~handler内容~属性$の名前
-］
-⇒
-~RET
+%~event~target ~LET `~event~handlerの~targetを決定する$( %要素, %名前 )
 ◎
-If namespace is not null, or localName is not the name of an event handler content attribute on element, then return.
-</li>
-	<li>
-%~event~target ~LET `~event~handlerの~targetを決定する$( %要素, %局所~名 )
-◎
-Let eventTarget be the result of determining the target of an event handler given element and localName.
+Let eventTarget be the result of determining the target of an event handler given element and name.
 </li>
 	<li>
 ~IF［
@@ -17663,70 +17655,60 @@ Let eventTarget be the result of determining the target of an event handler give
 If eventTarget is null, then return.
 </li>
 	<li>
+<p>
 ~IF［
 %値 ~EQ ~NULL
-］
-⇒
-`~event~handlerを非作動化する$( %~event~target, %局所~名 )
+］：
 ◎
-If value is null, then deactivate an event handler given eventTarget and localName.
-</li>
-	<li>
-<p>
-~ELSE：
-◎
-Otherwise:
+If value is null:
 </p>
 		<ol>
 			<li>
+`~event~handlerを非作動化する$( %~event~target, %名前 )
+◎
+Deactivate an event handler given eventTarget and name.
+</li>
+			<li>
+~RET
+◎
+Return.
+</li>
+		</ol>
+	</li>
+	<li>
 ~IF［
-`要素における~inline型の挙動は~CSPにより阻止されるべきか？$( %要素, `script attribute^l, %値 ) ~EQ `阻止される^i
-`CSP$r
+`要素における~inlineな型の挙動は~CSPにより阻止されるべきか？$( %要素, `script attribute^l, %値 ) `CSP$r の結果 ~EQ `阻止される^i
 ］
 ⇒
 ~RET
 ◎
 If the Should element's inline behavior be blocked by Content Security Policy? algorithm returns "Blocked" when executed upon element, "script attribute", and value, then return. [CSP]
 </li>
-			<li>
-%~event~handler ~LET %~event~target の`~event~handler~map$[ %局所~名 ]
+	<li>
+%~event~handler ~LET %~event~target の`~event~handler~map$[ %名前 ]
 ◎
 Let handlerMap be eventTarget's event handler map.
 ◎
-Let eventHandler be handlerMap[localName].
+Let eventHandler be handlerMap[name].
 </li>
-			<li>
+	<li>
 %所在 ~LET この手続きの実行を誘発した~scriptの所在
 ◎
 Let location be the script location that triggered the execution of these steps.
 </li>
-			<li>
-%~event~handler の`値$eH ~SET
+	<li>
+%~event~handler の`値$eH ~SET 
 ( %値, %所在 )
-組からなる，`内部的な生の未compileな~handler$
+が成す`内部的な生の未compileな~handler$
 ◎
-Set eventHandler's value to the internal raw uncompiled handler value/location.
+Set eventHandler's value to the internal raw uncompiled handler (value, location).
 </li>
-			<li>
-`~event~handlerを作動化する$( %~event~target, %局所~名 )
+	<li>
+`~event~handlerを作動化する$( %~event~target, %名前 )
 ◎
-Activate an event handler given eventTarget and localName.
+Activate an event handler given eventTarget and name.
 </li>
-		</ol>
-	</li>
 </ol>
-
-<p class="note">注記：
-`DOM$r 標準により，
-この手続きは、
-%旧-値, %値 が一致する場合でも，それらが
-⇒＃
-~NULL 以外ならば（属性をその現在の値に設定したときは）走る。
-~NULL ならば（現在~存在しない属性を除去したときは）`走らない^em。
-◎
-Per the DOM Standard, these steps are run even if oldValue and value are identical (setting an attribute to its current value), but not if oldValue and value are both null (removing an attribute that doesn't currently exist). [DOM]
-</p>
-
 </div>
 
 <hr>
