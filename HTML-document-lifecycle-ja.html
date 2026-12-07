@@ -98,8 +98,8 @@ return text;
 
 ●●options
 
-spec_date:2026-11-20
-trans_update:2026-12-03
+spec_date:2026-11-27
+trans_update:2026-12-07
 source_checked:250730
 page_state_key:HTML
 spec_status:LS
@@ -229,6 +229,9 @@ BF:
 	%~event~loop:eventLoop
 	%~host要素:hostelement
 	%~load計時~報:loadTimingInfo
+	%~fetch計時~報:~fetchTimingInfo
+	%~fallback計時~報:fallbackTimingInfo
+	%安全でない~navi開始~時刻:unsafeNavigationStartTime
 	%~navigable:navigable
 	%~navi~ID:navigationId
 	%~navi計時~種別:navTimingType
@@ -246,7 +249,6 @@ BF:
 	%作動中な文書:-
 	%作成時の~URL:creationURL
 	%値:value
-	%全部的な計時~報:fullTimingInfo
 	%内容~型:contentType:
 	%応答:response
 	%文書:document
@@ -322,6 +324,7 @@ PDF:
 WebDriver-BiDi:
 投入-:feed:~
 quota::::クォータ
+給-:supply:~
 
 	2 個目以降の:additional
 	間に挟む:intervening
@@ -345,6 +348,9 @@ quota::::クォータ
 	引用用の:quoting
 	-:lack of
 	同行する:go along with
+	は別として:besides
+	踏まれる:taken
+	0 化:zeroed
 
 ●●words_table1
 WEBDRIVER-BIDI:https://w3c.github.io/webdriver-bidi/
@@ -415,7 +421,9 @@ h.Refresh:~HTMLsl#refresh
 mt.multipart/x-mixed-replace:~HTMLiana#multipart/x-mixed-replace
 mt.text/html:~HTMLiana#text/html
 
-sc.~about_blank:~HTMLdep#about:blank
+	＠~HTMLdep#about:blank
+	＠~HTMLurl#about:srcdoc
+	＠~HTMLnav#the-javascript:-url-special-case
 
 	●用語
 
@@ -636,6 +644,7 @@ set.付加する:~INFRA#set-append
 ~URL~record:~URL1#concept-url
 ~URLを直列化する:~URL1#concept-url-serializer
 
+~fetch計時~報:~FETCH#fetch-timing-info
 fT.開始~時刻:~FETCH#fetch-timing-info-start-time
 rq.~URL:~FETCH#concept-request-url
 rq.~redirect回数:~FETCH#concept-request-redirect-count
@@ -647,7 +656,7 @@ rs.~header~list:~FETCH#concept-response-header-list
 rs.~sw計時~報:~FETCH#response-service-worker-timing-info
 rs.本体:~FETCH#concept-response-body
 rs.本体~報:~FETCH#concept-response-body-info
-rs.計時~報:~FETCH#concept-response-timing-info
+rs.~cache状態:~FETCH#concept-response-cache-state
 rs.~redirect~taint:~FETCH#response-redirect-taint
 ~fetch:~FETCH#concept-fetch
 ~network~error:~FETCH#concept-network-error
@@ -679,8 +688,10 @@ doc.~custom要素~registry:~DOM4#document-custom-element-registry
 
 
 ~navi計時~entryを作成する:~NAV-TIMING#create-the-navigation-timing-entry
+	#dfn-create-the-navigation-timing-entry
 算出される~MIME型:~MIMESNIFF#computed-mime-type
 現在の高分解能~時刻:~HRTIME#dfn-current-high-resolution-time
+安全でない共有される現在の時刻:~HRTIME#dfn-unsafe-shared-current-time
 時刻を粗化する:~HRTIME#dfn-coarsen-time
 消滅させる:~WEBSOCKET#make-disappear
 ~WebDriver-BiDi~naviは中止された:~WEBDRIVER-BIDI#webdriver-bidi-navigation-aborted
@@ -756,6 +767,11 @@ to create and initialize a Document object, given a type type, content type cont
 Document objects are also created when creating a new browsing context and document; such initial about:blank Document are never created by this algorithm. Also, browsing context-less Document objects can be created via various APIs, such as document.implementation.createHTMLDocument().
 </p>
 <ol>
+	<li>
+%安全でない~navi開始~時刻 ~LET `安全でない共有される現在の時刻$
+◎
+Let unsafeNavigationStartTime be the unsafe shared current time.
+</li>
 	<li>
 %~navigable ~LET %~navi~params の`~navigable$nvP
 ◎
@@ -838,6 +854,16 @@ Let creationURL be navigationParams's response's URL.
 %作成時の~URL ~SET %~navi~params の`要請$nvPの`現在の~URL$rq
 ◎
 If navigationParams's request is non-null, then set creationURL to navigationParams's request's current URL.
+</li>
+	<li>
+%~fetch計時~報 ~LET %~navi~params の`~fetch制御器$nvP %制御器 に応じて
+⇒＃
+~NULL ならば ~NULL ／
+~ELSE_ `全部的な計時~報を抽出する$( %制御器 )
+◎
+Let fetchTimingInfo be null.
+◎
+If navigationParams's fetch controller is not null, then set fetchTimingInfo to the result of extracting the full timing info from navigationParams's fetch controller.
 </li>
 	<li>
 %~window ~LET ~NULL
@@ -982,11 +1008,8 @@ This is the usual case, where the new Document we're about to create gets a new 
 	</li>
 	<li>
 %~load計時~報 ~LET 新たな`文書~load計時~報$
-— その
-⇒
-`~navi開始~時刻$ ~SET %~navi~params の`応答$nvPの`計時~報$rsの`開始~時刻$fT
 ◎
-Let loadTimingInfo be a new document load timing info with its navigation start time set to navigationParams's response's timing info's start time.
+Let loadTimingInfo be a new document load timing info.
 </li>
 	<li>
 %文書 ~LET `新たな~obj$( `Document$I 【, %~realm実行~文脈 の Realm 成分】 )
@@ -1052,6 +1075,22 @@ custom element registry
 Set window's associated Document to document.
 </li>
 	<li>
+~IF［
+%~fetch計時~報 ~NEQ ~NULL
+］
+⇒
+%~load計時~報 の`~navi開始~時刻$ ~SET %~fetch計時~報 の`開始~時刻$fT
+◎
+If fetchTimingInfo is not null, then set loadTimingInfo's navigation start time to fetchTimingInfo's start time.
+</li>
+	<li>
+~ELSE
+⇒
+%~load計時~報 の`~navi開始~時刻$ ~SET `時刻を粗化する$( %安全でない~navi開始~時刻, %~window に`関連な設定群~obj$の`非同一-生成元~能力は隔離されるか？$enV )
+◎
+Otherwise, set loadTimingInfo's navigation start time to the result of coarsening unsafeNavigationStartTime given window's relevant settings object's cross-origin isolated capability.
+</li>
+	<li>
 %文書 の`内部的な先祖~生成元~obj~list$doc ~SET `内部的な先祖~生成元~obj~listの作成~手続き$( %文書, %~navi~params の`~iframe要素~referrer施策$nvP )
 ◎
 Set document's internal ancestor origin objects list to the result of running the internal ancestor origin objects list creation steps given document and navigationParams's iframe element referrer policy.
@@ -1115,17 +1154,12 @@ Per Fetch, referrer will be either a URL record or "no-referrer" at this point.
 	<li>
 <p>
 ~IF［
-%~navi~params の`~fetch制御器$nvP ~NEQ ~NULL
+%~fetch計時~報 ~NEQ ~NULL
 ］：
 ◎
-If navigationParams's fetch controller is not null:
+If fetchTimingInfo is not null:
 </p>
 		<ol>
-			<li>
-%全部的な計時~報 ~LET `全部的な計時~報を抽出する$( %~navi~params の`~fetch制御器$nvP )
-◎
-Let fullTimingInfo be the result of extracting the full timing info from navigationParams's fetch controller.
-</li>
 			<li>
 <p>
 %~redirect回数 ~LET ［
@@ -1175,29 +1209,69 @@ then set redirectCount to navigationParams's request's redirect count.
 `~navi計時~entryを作成する$( ↓ )
 ⇒＃
 %文書,
-%全部的な計時~報
+%~fetch計時~報
 %~redirect回数,
-%navigationTimingType【未定義な変数： %~navi~params の`~navi計時~種別$nvP？】,
+%~navi~params の`~navi計時~種別$nvP,
 %~navi~params の`応答$nvPの`~sw計時~報$rs,
-【ここに必要な引数が無い】,
+%~navi~params の`応答$nvPの`~cache状態$rs,
+0,
 %~navi~params の`応答$nvPの`本体~報$rs
 ◎
-Create the navigation timing entry for document, given fullTimingInfo, redirectCount, navigationTimingType, navigationParams's response's service worker timing info, and navigationParams's response's body info.
+Create the navigation timing entry for document, given fetchTimingInfo, redirectCount, navigationParams's navigation timing type, navigationParams's response's service worker timing info, navigationParams's response's cache state, 0, and navigationParams's response's body info.
 </li>
 		</ol>
 	</li>
 	<li>
+<p>
+~ELSE：
+◎
+Otherwise:
+</p>
+		<ol>
+			<li>
+%~fallback計時~報 ~LET 新たな`~fetch計時~報$
+— その
+⇒＃
+`開始~時刻$fT ~SET %~load計時~報 の`~navi開始~時刻$
+◎
+Let fallbackTimingInfo be a new fetch timing info whose start time is loadTimingInfo's navigation start time.
+</li>
+			<li>
 `~navi計時~entryを作成する$( ↓ )
 ⇒＃
 %文書,
-%~navi~params の`応答$nvPの`計時~報$rs,
-%~redirect回数,
+%~fallback計時~報,
+0,
 %~navi~params の`~navi計時~種別$nvP,
 %~navi~params の`応答$nvPの`~sw計時~報$rs,
-【引数が足らない】
+%~navi~params の`応答$nvP の`~cache状態$rs,
+0,
+%~navi~params の`応答$nvPの`本体~報$rs
 ◎
-Create the navigation timing entry for document, with navigationParams's response's timing info, redirectCount, navigationParams's navigation timing type, and navigationParams's response's service worker timing info.
+Create the navigation timing entry for document, given fallbackTimingInfo, 0, navigationParams's navigation timing type, navigationParams's response's service worker timing info, navigationParams's response's cache state, 0, and navigationParams's response's body info.
 </li>
+		</ol>
+
+<p class="XXX">
+~fetchされない文書
+— `about:srcdoc＠~HTMLurl#about:srcdoc$sc ~URLや
+`javascript:＠~HTMLnav#the-javascript:-url-special-case$sc ~URLから得られるものなど —
+は別として、
+この分岐は，
+`~navigableを~URLへ~navigateする$ときにも
+— `ある応答が給される＠~HTMLnav#note-navigate-called-with-response$下で —
+踏まれる。
+結果の~navi計時~entryは、
+当の応答の［
+本体~size, ~cache状態
+］を有するが，
+~network計時は 0 化される。
+これは、
+`課題 #13285＠~HTMLissue/13285$ として追跡される。
+◎
+Besides documents that are not fetched, such as those for about:srcdoc and javascript: URLs, this branch is also taken when navigate is supplied with a response. The resulting navigation timing entry then has the response's body sizes and cache state, but zeroed network timing. This is tracked as issue #13285.
+</p>
+	</li>
 	<li>
 <p>
 ~IF［
@@ -1425,7 +1499,7 @@ Let document be the result of creating and initializing a Document object given 
 	<li>
 <p>
 ~IF［
-%文書 の`~URL$doc ~EQ `~about_blank$sc
+%文書 の`~URL$doc ~EQ `about:blank＠~HTMLdep#about:blank$sc
 ］
 ⇒
 `文書を~html-head-bodyで拡充する$( %文書 )
