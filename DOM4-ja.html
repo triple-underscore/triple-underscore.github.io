@@ -276,8 +276,8 @@ function expand(){
 ●●options
 
 spec_title:DOM
-spec_date:2026-11-25
-trans_update:2026-12-09
+spec_date:2026-12-04
+trans_update:2026-12-10
 source_checked:260709
 spec_status:LS
 original_url:https://dom.spec.whatwg.org/
@@ -634,6 +634,7 @@ poll:
 	%text:text
 	%複製:copy
 	%下位treeもか:subtree
+	%子孫を除外するか否か:excludeDescendant
 	%属性o:attribute
 	%属性o:attr
 	%属性o:-
@@ -1590,10 +1591,16 @@ node.同等:#concept-node-equals
 全~内容を文字列で置換する:#string-replace-all
 要素の隣に~nodeを挿入する:#insert-adjacent
 ~nodeを~cloneする:#concept-node-clone
-単独の~nodeを~cloneする:#clone-a-single-node
 	i.文書:#clone-a-node-document
-	i.下位treeか:#clone-a-node-subtree
+	i.下位treeもか:#clone-a-node-subtree
 	i.親:#clone-a-node-parent
+	i.~fallback~registry:#clone-a-node-fallbackregistry
+	i.子孫を除外するか否か:#clone-a-node-excludedescendant
+~nodeの子~群を~cloneする:#clone-the-children
+	i.文書:#clone-the-children-document
+	i.~fallback~registry:#clone-the-children-fallbackregistry
+	i.子孫を除外するか否か:#clone-the-children-excludedescendant
+単独の~nodeを~cloneする:#clone-a-single-node
 ~nodeの~text内容を取得する:#get-text-content
 ~nodeの~text内容を設定する:#set-text-content
 ~node反復器~用の除去-前の手続き:#nodeiterator-pre-removing-steps
@@ -14110,21 +14117,37 @@ HTML defines cloning steps for several elements, such as input, script, and temp
 </p>
 
 <div class="algo">
+<div>
 <p>
 `~nodeを~cloneする@
 ~algoは、
 所与の
-⇒＃
-`~node$ %~node,
-真偽値 %下位treeもか ~DF ~F,
-`文書$ %文書 ~DF %~node の`~node文書$,
-`~node$ %親 ~DF ~NULL,
-$CustomElementRegistry ~obj %~fallback~registry ~DF ~NULL
-◎終
-に対し：
-◎
-To clone a node given a node node and an optional document document (default node’s node document), boolean subtree (default false), node-or-null parent (default null), and null or a CustomElementRegistry object fallbackRegistry (default null):
+( `~node$ %~node )
+および：
 </p>
+<ul>
+	<li id="clone-a-node-document">
+`文書$ %文書 ~DF %~node の`~node文書$
+</li>
+	<li id="clone-a-node-subtree">
+真偽値 %下位treeもか ~DF ~F
+</li>
+	<li id="clone-a-node-parent">
+`~node$ %親 ~DF ~NULL
+</li>
+	<li id="clone-a-node-fallbackregistry">
+$CustomElementRegistry ~obj %~fallback~registry ~DF ~NULL
+</li>
+	<li id="clone-a-node-excludedescendant">
+`~node$をとり，真偽値を返す~algo %子孫を除外するか否か ~DF ~NULL
+</li>
+</ul>
+<p>
+に対し：
+</p>
+◎
+To clone a node given node (a node), document (a document) with default node’s node document, subtree (a boolean) with default false, parent (a node or null) with default null, fallbackRegistry (null or a CustomElementRegistry object) with default null, and excludeDescendant (null or an algorithm that takes a node and returns a boolean) with default null:
+</div>
 <ol>
 	<li>
 ~Assert：
@@ -14190,15 +14213,15 @@ Let childFallbackRegistry be fallbackRegistry.
 ◎
 If node is an element, its custom element registry is null, and its keep custom element registry null is true, then set childFallbackRegistry to null.
 </li>
-			<li>
-%~node の`子~群$を成す
-~EACH( %子 )
-に対し【！`~tree順序$で】
-⇒
-`~nodeを~cloneする$( %子, %下位treeもか, %文書, %複製, %子~fallback~registry )
+				<li>
+`~nodeの子~群を~cloneする$( %~node, %複製 )
+— 次を与える下で
+⇒＃
+`文書^i ~SET %文書,
+`~fallback~registry^i ~SET %子~fallback~registry,
+`子孫を除外するか否か^i ~SET %子孫を除外するか否か
 ◎
-For each child of node’s children, in tree order:＼
-clone a node given child with document set to document, subtree set to subtree, parent set to copy, and fallbackRegistry set to childFallbackRegistry.
+Clone the children of node into copy with document set to document, fallbackRegistry set to childFallbackRegistry, and excludeDescendant set to excludeDescendant.
 </li>
 		</ol>
 	</li>
@@ -14264,14 +14287,13 @@ Set copy’s shadow root’s keep custom element registry null to node’s shado
 </li>
 			<li>
 <p>
-%~shadow根 の`子~群$を成す
-~EACH( %子 )
-に対し【！`~tree順序$で】
-⇒
-`~nodeを~cloneする$( %子, %下位treeもか, %文書, %複製 の`~shadow根$el )
+`~nodeの子~群を~cloneする$( %~node の`~shadow根$el, %複製 の`~shadow根$el )
+— 次を与える下で
+⇒＃
+`文書^i ~SET %文書,
+`子孫を除外するか否か^i ~SET %子孫を除外するか否か
 ◎
-For each child of node’s shadow root’s children, in tree order:＼
-clone a node given child with document set to document, subtree set to true, and parent set to copy’s shadow root.
+Clone the children of node’s shadow root into copy’s shadow root with document set to document and excludeDescendant set to excludeDescendant.
 </p>
 
 <p class="note">注記：
@@ -14288,6 +14310,84 @@ This intentionally does not pass the fallbackRegistry argument.
 ◎
 Return copy.
 </li>
+</ol>
+</div>
+
+<div class="algo">
+<div>
+<p>
+`~nodeの子~群を~cloneする@
+~algoは、
+所与の
+( `~node$ %~node, `~node$ %親 )
+および：
+</p>
+<ul>
+	<li id="clone-the-children-document">
+`文書$ %文書 ~DF %~node の`~node文書$
+</li>
+	<li id="clone-the-children-fallbackregistry">
+$CustomElementRegistry ~obj %~fallback~registry ~DF ~NULL
+</li>
+	<li id="clone-the-children-excludedescendant">
+`~node$をとり，真偽値 を返す~algo %子孫を除外するか否か ~DF ~NULL
+</li>
+</ul>
+<p>
+に対し：
+</p>
+◎
+To clone the children of node (a node) into parent (a node), given document (a document) with default node’s node document, fallbackRegistry (null or a CustomElementRegistry object) with default null, and excludeDescendant (null or an algorithm that takes a node and returns a boolean) with default null:
+</div>
+
+<ol>
+	<li>
+<p>
+%~node の`子~群$を成す
+~EACH( %子 )
+に対し【！不要, in tree order】：
+◎
+For each child of node’s children, in tree order:
+</p>
+		<ol>
+			<li>
+<p>
+~IF［
+~AND↓
+］…
+</p>
+				<ul>
+					<li>
+%子孫を除外するか否か ~NEQ ~NULL
+</li>
+					<li>
+次の結果 ~EQ ~T
+⇒
+%子孫を除外するか否か( %子 )
+</li>
+				</ul>
+<p>
+…ならば
+⇒
+~CONTINUE
+</p>
+◎
+If excludeDescendant is non-null and excludeDescendant given child returns true, then continue.
+</li>
+			<li>
+`~nodeを~cloneする$( %子 )
+— 次を与える下で
+⇒＃
+`文書^i ~SET %文書,
+`下位treeもか^i ~SET ~T,
+`親^i ~SET %親,
+`~fallback~registry^i ~SET %~fallback~registry,
+`子孫を除外するか否か^i ~SET %子孫を除外するか否か
+◎
+Clone a node given child with document set to document, subtree set to true, parent set to parent, fallbackRegistry set to fallbackRegistry, and excludeDescendant set to excludeDescendant.
+</li>
+		</ol>
+	</li>
 </ol>
 </div>
 
@@ -14548,7 +14648,10 @@ The cloneNode(subtree) method steps are:
 If this is a shadow root, then throw a "NotSupportedError" DOMException.
 </li>
 	<li>
-~RET `~nodeを~cloneする$( コレ, %subtree )
+~RET `~nodeを~cloneする$( コレ )
+— 次を与える下で
+⇒＃
+`下位treeもか^i ~SET %subtree
 ◎
 Return the result of cloning a node given this with subtree set to subtree.
 </li>
@@ -16776,7 +16879,12 @@ If registry’s is scoped is false and registry is not this’s custom element r
 If registry is null, then set registry to the result of looking up a custom element registry given this.
 </li>
 	<li>
-~RET `~nodeを~cloneする$( %node, %下位treeもか, コレ, ~NULL, %~registry )
+~RET `~nodeを~cloneする$( %node )
+— 次を与える下で
+⇒＃
+`文書^i ~SET コレ,
+`下位treeもか^i ~SET %下位treeもか,
+`~fallback~registry^i ~SET  %~registry
 ◎
 Return the result of cloning a node given node with document set to this, subtree set to subtree, and fallbackRegistry set to registry.
 </li>
@@ -25470,7 +25578,10 @@ For each contained child of containedChildren:
 </p>
 		<ol>
 			<li>
-%clone ~LET `~nodeを~cloneする$( %包含された子, ~T )
+%clone ~LET `~nodeを~cloneする$( %包含された子 )
+— 次を与える下で
+⇒＃
+`下位treeもか^i ~SET ~T
 ◎
 Let clone be a clone of contained child with subtree set to true.
 </li>
