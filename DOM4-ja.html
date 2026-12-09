@@ -276,7 +276,7 @@ function expand(){
 ●●options
 
 spec_title:DOM
-spec_date:2026-11-14
+spec_date:2026-11-25
 trans_update:2026-12-09
 source_checked:260709
 spec_status:LS
@@ -366,6 +366,7 @@ doctype:
 前除去-:pre-remove::~
 	除去-前の:pre-remove
 受入-:adopt::~
+受入:adoption::~
 代入:assignment::~
 部分文字列:substring:~
 連結-:concatenate:~
@@ -724,6 +725,7 @@ poll:
 	%~registry:-
 	%文書~registry:-
 	%~fallback~registry:fallbackRegistry
+	%子~fallback~registry:childFallbackRegistry
 	%~option群:options
 	%検証y-済みな値:verifiedValue
 	-:deleteOffset
@@ -1730,6 +1732,7 @@ el.~shadow根:#concept-element-shadow-root
 el.~ns:#concept-element-namespace
 el.~ns接頭辞:#concept-element-namespace-prefix
 el.~custom要素~registry:#element-custom-element-registry
+el.~custom要素~registryを~NULLに保つか:#element-keep-custom-element-registry-null
 el.属性o~list:#concept-element-attribute
 el.有修飾~名:#concept-element-qualified-name
 el.~HTML大文字~化~有修飾~名:#element-html-uppercased-qualified-name
@@ -14156,19 +14159,49 @@ Run any cloning steps defined for node in other applicable specifications and pa
 If parent is non-null, then append copy to parent.
 </li>
 	<li>
+<p>
 ~IF［
 %下位treeもか ~EQ ~T
-］
-⇒
+］：
+◎
+If subtree is true:
+</p>
+		<ol>
+			<li>
+<p>
+%子~fallback~registry ~LET ［
+~AND↓ が満たされるならば ~NULL ／
+~ELSE_ %~fallback~registry
+］：
+</p>
+				<ul>
+					<li>
+%~node は`要素$である
+</li>
+					<li>
+%~node の`~custom要素~registry$el ~EQ ~NULL
+</li>
+					<li>
+%~node の`~custom要素~registryを~NULLに保つか$el ~EQ ~T
+</li>
+				</ul>
+◎
+Let childFallbackRegistry be fallbackRegistry.
+◎
+If node is an element, its custom element registry is null, and its keep custom element registry null is true, then set childFallbackRegistry to null.
+</li>
+			<li>
 %~node の`子~群$を成す
 ~EACH( %子 )
 に対し【！`~tree順序$で】
 ⇒
-`~nodeを~cloneする$( %子, %下位treeもか, %文書, %複製, %~fallback~registry )
+`~nodeを~cloneする$( %子, %下位treeもか, %文書, %複製, %子~fallback~registry )
 ◎
-If subtree is true, then for each child of node’s children, in tree order:＼
-clone a node given child with document set to document, subtree set to subtree, parent set to copy, and fallbackRegistry set to fallbackRegistry.
+For each child of node’s children, in tree order:＼
+clone a node given child with document set to document, subtree set to subtree, parent set to copy, and fallbackRegistry set to childFallbackRegistry.
 </li>
+		</ol>
+	</li>
 	<li>
 %~shadow根 ~LET %~node の`~shadow根$el
 ◎
@@ -14291,11 +14324,13 @@ Let registry be node’s custom element registry.
 			<li>
 ~IF［
 %~registry ~EQ ~NULL
+］~AND［
+%~node の`~custom要素~registryを~NULLに保つか$el ~EQ ~F
 ］
 ⇒
 %~registry ~SET %~fallback~registry
 ◎
-If registry is null, then set registry to fallbackRegistry.
+If registry is null and node’s keep custom element registry null is false, then set registry to fallbackRegistry.
 </li>
 			<li>
 ~IF［
@@ -14318,6 +14353,11 @@ If registry is a global custom element registry, then set registry to document�
 %~registry
 ◎
 Set copy to the result of creating an element, given document, node’s local name, node’s namespace, node’s namespace prefix, node’s is value, false, and registry.
+</li>
+			<li>
+%複製 の`~custom要素~registryを~NULLに保つか$el ~SET %~node の`~custom要素~registryを~NULLに保つか$el
+◎
+Set copy’s keep custom element registry null to node’s keep custom element registry null.
 </li>
 			<li>
 %~node の`属性o~list$elを成す
@@ -16868,10 +16908,30 @@ Set the node document of each attribute in inclusiveDescendant’s attribute lis
 					<li>
 <p>
 ~IF［
+~OR↓
+］…
+◎
+If any of the following are true:
+</p>
+						<ul>
+							<li>
+［
 %~registry ~EQ ~NULL
-］~OR［
-%~registry の`視野~付きか$cR ~EQ ~F
-］：
+］~AND［
+%広義-子孫 の`~custom要素~registryを~NULLに保つか$el ~EQ ~F
+］
+◎
+inclusiveDescendant’s custom element registry is null and inclusiveDescendant’s keep custom element registry null is false; or
+</li>
+							<li>
+%~registry は`大域的な~custom要素~registry$である
+◎
+inclusiveDescendant’s custom element registry is a global custom element registry,
+</li>
+						</ul>
+<div>
+<p>
+…ならば：
 </p>
 						<ol>
 							<li>
@@ -16899,12 +16959,13 @@ Set the node document of each attribute in inclusiveDescendant’s attribute lis
 </li>
 						</ol>
 ◎
-If inclusiveDescendant’s custom element registry is null or inclusiveDescendant’s custom element registry’s is scoped is false:
+then:
 • Let registry be null.
 • If inclusiveDescendant’s custom element registry is non-null, inclusiveDescendant’s parent is null, or inclusiveDescendant’s parent is an exclusive DocumentFragment node, then set registry to document’s custom element registry.
 • Otherwise, set registry to the result of looking up a custom element registry given inclusiveDescendant’s parent.
 • Set inclusiveDescendant’s custom element registry to registry’s effective global custom element registry.
-</li>
+</div>
+					</li>
 					<li>
 ~IF［
 %広義-子孫 は`~custom$である
@@ -18405,10 +18466,19 @@ local name
 	<li>
 `~custom要素~registry@el
 ⇒
-~NULL ／ $CustomElementRegistry ~obj
+~NULL ／ある $CustomElementRegistry ~obj
 ◎
 custom element registry
 • Null or a CustomElementRegistry object.
+</li>
+	<li>
+`~custom要素~registryを~NULLに保つか@el
+⇒
+ある真偽値
+— 初期~時は ~F とする。
+◎
+keep custom element registry null
+• A boolean. It is initially false. 
 </li>
 	<li>
 `~custom要素~状態@el
@@ -18443,6 +18513,18 @@ is value
 ↑ When an element is created, all of these values are initialized.
 </li>
 </ul>
+
+<p class="note">注記：
+他の仕様は、［
+~cloneしている間／受入の間
+］に意図的に ~NULL な`~custom要素~registry$elを保全するため，
+`要素$の`~custom要素~registryを~NULLに保つか$elを ~T に設定し得る
+— $Document.importNode() に~registryが与えられたときを含めて。
+後で，当の要素に`~custom要素~registry$elを与える各~仕様は、
+それを ~F へ戻すよう設定する。
+◎
+Other specifications can set an element’s keep custom element registry null to true to preserve an intentionally null custom element registry during cloning and adoption, including when importNode() is given a registry. Specifications that later give the element a custom element registry set it back to false.
+</p>
 
 <div class="p">
 <p>
@@ -19146,7 +19228,7 @@ Return element.
 それは、
 `~list$であり，
 $NamedNodeMap
-【~objを返す $attributes 属性】
+【~objを返す $attributes 属性 】
 を通して公開される。
 `要素$の作成-時に明示的に与えられない限り，その`属性o~list$elは`空$とする。
 ◎
