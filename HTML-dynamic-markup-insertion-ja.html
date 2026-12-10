@@ -117,7 +117,7 @@ return text;
 ●●options
 
 spec_date:2026-12-05
-trans_update:2026-12-10
+trans_update:2026-12-12
 source_checked:261019
 page_state_key:HTML
 spec_status:LS
@@ -510,6 +510,7 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 ~unload中にある:~HTMLlifecycle#unload-a-document
 ~unload~counter:~HTMLlifecycle#unload-counter
 完全に読込まれ:~HTMLlifecycle#completely-loaded
+	＠~HTMLlifecycle#abort-a-document
 
 関連な~realm:~WAPI#concept-relevant-realm
 現在の大域~obj:~WAPI#current-global-object
@@ -551,6 +552,7 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 素片~構文解析器を走らす:~HTMLparsing#run-a-fragment-parser
 	＠~HTMLparsing#stop-parsing
 処理待ち~textを一掃する:~HTMLparsing#flush-pending-text
+構文解析器を中止する:~HTMLparsing#abort-a-parser
 
 ~XML素片の構文解析~algo:~HTMLxml#xml-fragment-parsing-algorithm
 
@@ -1050,10 +1052,28 @@ Causes the Document to be replaced in-place, as if it was a new Document object,
 The resulting Document has an HTML parser associated with it, which can be given data to parse using document.write().
 </dd>
 	<dd>
+<p>
 当の`文書$が依然として構文解析-中にある場合、
-この~methodの効果は無い。
+この~methodは：
+</p>
+		<ul>
+			<li>
+当の構文解析器が~scriptを実行している間に~callされたときは、
+効果は無い。
+</li>
+			<li>
+［
+`beforeunload$et ／ `pagehide$et ／ `unload$et
+］用の~event~handlerから~callされたときは、
+効果は無い。
+</li>
+			<li>
+他の場合、
+構文解析を中止する。
+</li>
+		</ul>
 ◎
-The method has no effect if the Document is still being parsed.
+If the Document is still being parsed, the method has no effect when called while the parser is executing a script or from a beforeunload, pagehide, or unload event handler, and otherwise aborts parsing.
 </dd>
 	<dd>
 <p>
@@ -1087,19 +1107,21 @@ Works like the window.open() method.
 </dl>
 
 <p>
-各 `文書$には，真偽値をとる
+各`文書$は、
 `作動中な構文解析器は中止されたか@
-があり、
-初期~時は ~F をとるとする。
+を有する
+— それは、
+真偽値であり，
+初期~時は ~F になるとする。
 これは、［
-文書にて`作動中な構文解析器$が中止された後
+当の文書が`作動中な構文解析器$を有する間に当の`文書が中止-＠~HTMLlifecycle#abort-a-document$された後
 ］に［
 ~scriptが［
 `document.open()$c ／ `document.write()$c
 ］~methodを（直接間接問わず）呼出す
 ］ことを防止するために利用される。
 ◎
-Document objects have an active parser was aborted boolean, which is used to prevent scripts from invoking the document.open() and document.write() methods (directly or indirectly) after the document's active parser has been aborted. It is initially false.
+Document objects have an active parser was aborted boolean, which is used to prevent scripts from invoking the document.open() and document.write() methods (directly or indirectly) after the document has been aborted while it had an active parser. It is initially false.
 </p>
 
 <div class="algo">
@@ -1150,7 +1172,7 @@ If document's origin is not same origin to entryDocument's origin, then throw a 
 	<li>
 <p>
 ~IF［
-%文書 には`作動中な構文解析器$がある
+%文書 は`作動中な構文解析器$を有する
 ］~AND［
 その`~script入子ng~level$ ~GT 0
 ］
@@ -1248,6 +1270,15 @@ For each shadow-including inclusive descendant node of document, erase all event
 `すべての~event~listener／~event~handlerを消去する$( %~window )
 ◎
 If document is the associated Document of document's relevant global object, then erase all event listeners and handlers given document's relevant global object.
+</li>
+	<li>
+~IF［
+%文書 は`作動中な構文解析器$を有する
+］
+⇒
+`構文解析器を中止する$( 当の構文解析器 )
+◎
+If document has an active parser, then abort that parser.
 </li>
 	<li>
 `全~内容を~nodeで置換する$( %文書, ~NULL )
