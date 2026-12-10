@@ -116,8 +116,8 @@ return text;
 
 ●●options
 
-spec_date:2026-11-27
-trans_update:2026-12-07
+spec_date:2026-12-05
+trans_update:2026-12-10
 source_checked:261019
 page_state_key:HTML
 spec_status:LS
@@ -232,6 +232,7 @@ m.parseFromString:#dom-domparser-parsefromstring
 m.new XMLSerializer:#dom-xmlserializer-constructor
 m.serializeToString:#dom-xmlserializer-serializetostring
 m.close:#dom-document-close
+c.document.close():#dom-document-close
 m.createContextualFragment:#dom-range-createcontextualfragment
 m.document.close:#dom-document-close
 m.~openW:#dom-document-open-window
@@ -365,6 +366,7 @@ e.slot:~HEscripting#the-slot-element
 a.async:~HEscripting#attr-script-async
 a.defer:~HEscripting#attr-script-defer
 a.dir:~HTMLdom#attr-dir
+a.for:~HEscripting#attr-template-for
 a.lang:~HTMLdom#attr-lang
 a.title:~HTMLdom#attr-title
 a.id:~HTMLdom#the-id-attribute
@@ -485,6 +487,8 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 ~scriptを阻んでいる~stylesheetは在るか？:~HEmetadata#has-a-style-sheet-that-is-blocking-scripts
 
 ~template内容:~HEscripting#template-contents
+構文解析器を阻んでいる~script:~HEscripting#pending-parsing-blocking-script
+内容を~patchするために準備する:~HEscripting#prepare-content-patching
 
 生成元:~ORIGIN#concept-origin
 同一-生成元:~ORIGIN#same-origin
@@ -523,7 +527,7 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 ~HTML素片~直列化~algo:~HTMLwriting#html-fragment-serialisation-algorithm
 
 無毒化-:~HTMLparsing#sanitize
-~tokenから要素を作成-:~HTMLparsing#create-an-element-for-the-token
+~tokenから要素を作成する:~HTMLparsing#create-an-element-for-the-token
 ~HTML構文解析器:~HTMLparsing#html-parser
 ~load後~task用に準備済み:~HTMLparsing#ready-for-post-load-tasks
 ~script入子ng~level:~HTMLparsing#script-nesting-level
@@ -554,7 +558,6 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 ~iframe~loadは進捗-中か:~HEembed#iframe-load-in-progress
 
 ~custom要素~構築子:~HEcustom#custom-element-constructor
-構文解析器を阻んでいる~script:~HEscripting#pending-parsing-blocking-script
 
 
 	●用語（外部
@@ -707,6 +710,7 @@ pipe::::パイプ
 増分的:incremental:~
 処理待ち:pending:~
 一掃-:flush::~
+patch::::パッチ
 
 	~stream用の:streaming
 	~stream用の:for streaming
@@ -916,7 +920,7 @@ upstream:
 	特に:notably
 	応じて:according
 	〜を問わず:regardless of whether or not
-	併用:used in conjunction with
+	伴に:in conjunction with
 	至らす:leadする
 	至らせ:leadさせ
 	至らせ:result in
@@ -1010,18 +1014,20 @@ APIs for dynamically inserting markup into the document interact with the parser
 </p>
 
 <p>
-各 `文書$には
+各 `文書$は、
 `動的~markup挿入-時には投出する~counter@
-があり、
-初期~時は 0 に設定するモノトスル。
-この~counterは、
-`~tokenから要素を作成-$する~algoと併用され，［
-`~custom要素~構築子$が構文解析器から呼出されたとき，`文書$の［
-`open()$m ／ `close()$m ／ `write()$m
-］が利用-可能になる
-］ことを防止するために利用される。
+を有する
+— 初期~時は 0 に設定するモノトスル。
+この~counterは、［
+`~tokenから要素を作成する$,
+`内容を~patchするために準備する$
+］~algoと伴に利用され，それらを遂行するに伴い同期的に走る~script
+（`~custom要素~構築子$や~nodeが除去されたとき走らす~event~listenerなど）
+が［
+`document.open()$c ／ `document.close()$c ／ `document.write()$c
+］を利用-可能になることを防止するために利用される。
 ◎
-Document objects have a throw-on-dynamic-markup-insertion counter, which is used in conjunction with the create an element for the token algorithm to prevent custom element constructors from being able to use document.open(), document.close(), and document.write() when they are invoked by the parser. Initially, the counter must be set to zero.
+Document objects have a throw-on-dynamic-markup-insertion counter, which is used in conjunction with the create an element for the token and prepare content patching algorithms to prevent script that runs synchronously during them (such as custom element constructors, or event listeners that run when nodes are removed) from being able to use document.open(), document.close(), and document.write(). Initially, the counter must be set to zero.
 </p>
 
 			<section id="opening-the-input-stream">
@@ -1044,21 +1050,32 @@ Causes the Document to be replaced in-place, as if it was a new Document object,
 The resulting Document has an HTML parser associated with it, which can be given data to parse using document.write().
 </dd>
 	<dd>
-`文書$が依然として構文解析-中にある場合、
+当の`文書$が依然として構文解析-中にある場合、
 この~methodの効果は無い。
 ◎
 The method has no effect if the Document is still being parsed.
 </dd>
 	<dd>
+<p>
 次に挙げる場合、
-`InvalidStateError$E 例外を投出する
+`InvalidStateError$E 例外を投出する：
+</p>
+		<ul>
+			<li>
+当の`文書$は`~XML文書$である
+</li>
+			<li>
+当の構文解析器は、
+現在
 ⇒＃
-`文書$は`~XML文書$である ／
-`~custom要素~構築子$を現在~実行している
+`~custom要素~構築子$を実行している／
+`for$a 属性を有する `template$e 要素が置換する~nodeたちを除去している
+</li>
+		</ul>
 ◎
 Throws an "InvalidStateError" DOMException if the Document is an XML document.
 ◎
-Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor.
+Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor or removing the nodes that a template element with a for attribute replaces.
 </dd>
 
 	<dt>%window = %document.`~openW(url, name, features)$m</dt>
@@ -1443,14 +1460,28 @@ Return the result of running the window open steps with url, name, and features.
 Closes the input stream that was opened by the document.open() method.
 </dd>
 	<dd>
+<p>
 次に挙げる場合、
-`InvalidStateError$E 例外を投出する
+`InvalidStateError$E 例外を投出する：
+</p>
+		<ul>
+			<li>
+当の`文書$は`~XML文書$である
+</li>
+			<li>
+当の構文解析器は、
+現在
 ⇒＃
-`文書$は`~XML文書$である ／
-`~custom要素~構築子$を現在~実行している
+`~custom要素~構築子$を実行している／
+`for$a 属性を有する `template$e 要素が置換する~nodeたちを除去している
+</li>
+		</ul>
 ◎
 Throws an "InvalidStateError" DOMException if the Document is an XML document.
 ◎
+Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor or removing the nodes that a template element with a for attribute replaces.
+
+
 Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor.
 </dd>
 </dl>
@@ -1562,15 +1593,26 @@ In general, adds the given string(s) to the Document's input stream.
 This method has very idiosyncratic behavior. In some cases, this method can affect the state of the HTML parser while the parser is running, resulting in a DOM that does not correspond to the source of the document (e.g. if the string written is the string "&lt;plaintext&gt;" or "&lt;!--"). In other cases, the call can clear the current page first, as if document.open() had been called. In yet more cases, the method is simply ignored, or throws an exception. User agents are explicitly allowed to avoid executing script elements inserted via this method. And to make matters even worse, the exact behavior of this method can in some cases be dependent on network latency, which can lead to failures that are very hard to debug. For all these reasons, use of this method is strongly discouraged.
 </dd>
 	<dd>
+<p>
 次に挙げる場合、
-`InvalidStateError$E 例外を投出する
+`InvalidStateError$E 例外を投出する：
+</p>
+		<ul>
+			<li>
+当の`文書$は`~XML文書$である
+</li>
+			<li>
+当の構文解析器は、
+現在
 ⇒＃
-`文書$は`~XML文書$である ／
-`~custom要素~構築子$を現在~実行している
+`~custom要素~構築子$を実行している／
+`for$a 属性を有する `template$e 要素が置換する~nodeたちを除去している
+</li>
+		</ul>
 ◎
 Throws an "InvalidStateError" DOMException when invoked on XML documents.
 ◎
-Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor.
+Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor or removing the nodes that a template element with a for attribute replaces.
 </dd>
 </dl>
 
@@ -1828,15 +1870,26 @@ Adds the given string(s) to the Document's input stream, followed by a newline c
 This method has very idiosyncratic behavior. Use of this method is strongly discouraged, for the same reasons as document.write().
 </dd>
 	<dd>
+<p>
 次に挙げる場合、
-`InvalidStateError$E 例外を投出する
+`InvalidStateError$E 例外を投出する：
+</p>
+		<ul>
+			<li>
+当の`文書$は`~XML文書$である
+</li>
+			<li>
+当の構文解析器は、
+現在
 ⇒＃
-`文書$は`~XML文書$である ／
-`~custom要素~構築子$を現在~実行している
+`~custom要素~構築子$を実行している／
+`for$a 属性を有する `template$e 要素が置換する~nodeたちを除去している
+</li>
+		</ul>
 ◎
 Throws an "InvalidStateError" DOMException when invoked on XML documents.
 ◎
-Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor.
+Throws an "InvalidStateError" DOMException if the parser is currently executing a custom element constructor or removing the nodes that a template element with a for attribute replaces.
 </dd>
 </dl>
 
