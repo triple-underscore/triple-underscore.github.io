@@ -132,8 +132,8 @@ return text;
 
 ●●options
 
-spec_date:2026-12-10
-trans_update:2026-12-10
+spec_date:2026-12-12
+trans_update:2026-12-14
 source_checked:260709
 page_state_key:HTML
 spec_status:LS
@@ -251,6 +251,7 @@ I.AssignedNodesOptions:#assignednodesoptions
 I.DOMParser:~HTMLdynamic#domparser
 I.Document:~HTMLdom#document
 I.DocumentFragment:~DOM4#documentfragment
+	→ 文書片
 I.DOMTokenList:~DOM4#domtokenlist
 I.Element:~DOM4#element
 I.HTMLElement:~HTMLdom#htmlelement
@@ -377,6 +378,7 @@ scE.意図される文書:#intended-document
 構文解析器を阻んでいる~script:#pending-parsing-blocking-script
 
 ~template内容:#template-contents
+~template内容~名前空間:#template-content-namespace
 ~template内容を所有する適切な文書:#appropriate-template-contents-owner-document
 	適切な~template内容~所有者~文書
 不活~template文書:#associated-inert-template-document
@@ -422,6 +424,9 @@ doc.符号化法:~DOM4#concept-document-encoding
 attr.局所~名:~DOM4#concept-attribute-local-name
 attr.値:~DOM4#concept-attribute-value
 属性を名前空間と局所~名により取得する:~DOM4#concept-element-attributes-get-by-namespace
+el.~custom要素~registry:~DOM4#element-custom-element-registry
+el.~is_a値:~DOM4#concept-element-is-value
+文書片:~DOM4#_concept-documentfragment
 
 sR.~focusを委任するか:~DOM4#shadowroot-delegates-focus
 sR.~mode:~DOM4#shadowroot-mode
@@ -458,6 +463,7 @@ set.付加する:~INFRA#set-append
 ~list:~INFRA#list
 除去する:~INFRA#list-remove
 付加する:~INFRA#list-append
+~HTML名前空間:~INFRA#html-namespace
 
 	●用語 HTML
 即時:~HTMLINFRA#immediately
@@ -508,6 +514,8 @@ text/html における~tag省略:~HTMLdom#concept-element-tag-omission
 具現化を阻んで:~HTMLdom#render-blocking
 要素の~textを取得する手続き:~HTMLdom#get-the-text-steps
 要素の内縁~textを設定する手続き:~HTMLdom#set-the-inner-text-steps
+
+~custom要素~定義を検索する:~HEcustom#look-up-a-custom-element-definition
 
 ~script:~WAPI#concept-script
 古典~script:~WAPI#classic-script
@@ -564,6 +572,10 @@ sfO.具現化を阻んでいるか:~WAPI#concept-script-fetch-options-render-blo
 ~scriptingは不能化されたか:~HTMLparsing#parser-scripting-disabled
 素片~事例:~HTMLparsing#fragment-case
 素片~構文解析器:~HTMLparsing#_fragment-parser
+素片~文脈~要素:~HTMLparsing#fragment-context-element
+~MathML~text統合~地点:~HTMLparsing#mathml-text-integration-point
+内容~名前空間:~HTMLparsing#content-namespace
+構文解析器の内容~名前空間を解決する:~HTMLparsing#resolve-a-parser-context-namespace
 
 ~XML構文解析器:~HTMLxml#xml-parser
 
@@ -612,7 +624,7 @@ P.Script:~TC39#prod-Script
 
 ●●words_table1
 script_e:<code class="element">script</code> 
-
+is_a:<code class="attr">is</code> 
 
 ●●words_table
 
@@ -660,6 +672,7 @@ import:
 	不可分に:atomically
 旧-:old:~
 patch::::パッチ
+検索-:look up::~
 
 	評価-:evaluation
 	知らせる:let 〜 know
@@ -727,6 +740,9 @@ patch::::パッチ
 	%準拠な~script:compliantScript
 	%意図される文書:intendedDocument
 	%視野~文書:scopeDocument
+	%~patch~target:~patchTarget
+	%~target名前空間:targetNamespace
+	%~registry:-
 
 	●fetch／network／保安
 	事前~fetching:prefetching
@@ -863,6 +879,7 @@ video::::ビデオ
 側:side:~
 同一性:identity:~
 隠蔽-:shadow:~
+地点:point:~
 
 	子たち:children
 	owning
@@ -1354,13 +1371,6 @@ For example, if an author provides a link in a table header to dynamically resor
 <h4>【この訳に特有な表記規約】</h4>
 
 ◎表記記号
-
-<p>
-用語
-`文書片@
-は、
-`DocumentFragment$I ~objの略記である。
-</p>
 
 		</section>
 		<section id="the-script-element">
@@ -6085,24 +6095,33 @@ A Document document's appropriate template contents owner document is the Docume
 ⇒
 ~NULL ／ ある`要素$ ／ ある`文書片$
 — 初期~時は~NULL とする。
+◎
+Each template element has an associated Element-or-DocumentFragment-or-null insertion target, which is initially null.
 </li>
 	<li>
 `挿入~始端~marker@
 ⇒
 ~NULL ／ ある `ProcessingInstruction$I
 — 初期~時は~NULL とする。
+◎
+Each template element has an associated ProcessingInstruction-or-null insertion start marker and insertion end marker, which are initially null.
 </li>
 	<li>
 `挿入~終端~marker@
 ⇒
 ~NULL ／ ある `ProcessingInstruction$I
 — 初期~時は~NULL とする。
+◎
+↑</li>
+	<li>
+`~template内容~名前空間@
+⇒
+ある`内容~名前空間$
+— 初期~時は`~HTML名前空間$とする。
+◎
+Each template element has a template content namespace, which is a content namespace, initially the HTML namespace.
 </li>
 </ul>
-◎
-Each template element has an associated Element-or-DocumentFragment-or-null insertion target, which is initially null.
-◎
-Each template element has an associated ProcessingInstruction-or-null insertion start marker and insertion end marker, which are initially null.
 </div>
 
 <div class="algo">
@@ -6236,10 +6255,10 @@ clone a node given child with document set to copy's template contents's node do
 所与の
 ( ［
 `要素$ ／ `文書片$
-］ %視野, `template$e 要素 %~template, `文書片$ %構文解析器~文書 )
+］ %視野, `template$e 要素 %~template, `~HTML構文解析器$ %構文解析器 )
 に対し：
 ◎
-To prepare content patching given an Element or DocumentFragment scope, a template element template, and a Document parserDocument:
+To prepare content patching given an Element or DocumentFragment scope, a template element template, and an HTML parser parser:
 </p>
 <ol>
 	<li>
@@ -6248,6 +6267,24 @@ To prepare content patching given an Element or DocumentFragment scope, a templa
 ◎
 Assert: template's for attribute is specified.
 </li>
+	<li>
+%~registry ~LET `~custom要素~定義を検索する$( ↓ )
+⇒＃
+%~template の`~custom要素~registry$el,
+`~HTML名前空間$,
+`template^l,
+%~template の`~is_a値$el
+◎
+If the result of looking up a custom element definition given template's custom element registry, the HTML namespace, "template", and template's is value is non-null, then return false.
+</li>
+	<li>
+~IF［
+%~registry ~NEQ ~NULL
+］
+⇒
+~RET ~F
+◎
+↑</li>
 	<li>
 %~marker名 ~LET %~template の `for$a 属性の値
 ◎
@@ -6277,17 +6314,53 @@ Let (start, end) be the result of find markers given scope and markerName.
 If start is null, then return false.
 </li>
 	<li>
+%~patch~target ~LET %始端 の`親$
+◎
+Let patchTarget be start's parent.
+</li>
+	<li>
+~IF［
+%~patch~target は`文書片$である
+］~AND［
+%~patch~target の`~host$ ~EQ ~NULL
+］
+⇒
+%~patch~target ~SET %構文解析器 の`素片~文脈~要素$
+◎
+If patchTarget is a DocumentFragment node whose host is null, then set patchTarget to parser's fragment context element.
+</li>
+	<li>
+~IF［
+%~patch~target は［
+~MathML `annotation-xml＠~MATHMLcore#dfn-annotation-xml$e 要素／
+`~MathML~text統合~地点$
+］である
+］
+⇒
+~RET ~F
+◎
+If patchTarget is a MathML annotation-xml element or a MathML text integration point, then return false.
+</li>
+	<li>
+%~target名前空間 ~LET `構文解析器の内容~名前空間を解決する$( %~patch~target )
+◎
+Let targetNamespace be the result of resolving a parser context namespace given patchTarget.
+</li>
+	<li>
 %~template の
 ⇒＃
 `挿入~target$ ~SET %始端 の`親$,
 `挿入~始端~marker$ ~SET %始端,
-`挿入~終端~marker$ ~SET %終端
+`挿入~終端~marker$ ~SET %終端,
+`~template内容~名前空間$ ~SET %~target名前空間
 ◎
 Set template's insertion target to start's parent.
 ◎
 Set template's insertion start marker to start.
 ◎
 Set template's insertion end marker to end.
+◎
+Set template's template content namespace to targetNamespace.
 </li>
 	<li>
 ~IF［
@@ -6342,6 +6415,11 @@ Set currentNode to currentNode's next sibling.
 %視野~文書 ~LET %視野 の`~node文書$
 ◎
 Let scopeDocument be scope's node document.
+</li>
+	<li>
+%構文解析器~文書 ~LET %構文解析器 を結付けている`文書$
+◎
+Let parserDocument be parser's Document.
 </li>
 	<li>
 %視野~文書 の`動的~markup挿入-時には投出する~counter$ ~INCBY 1
