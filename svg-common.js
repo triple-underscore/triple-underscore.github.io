@@ -302,7 +302,7 @@ I.DOMMatrix2DInit:~GEOMETRY#dictdef-dommatrix2dinit
 I.SVGPoint:~GEOMETRY#dompoint
 I.DOMPointInit:~GEOMETRY#dictdef-dompointinit
 I.SVGRect:~GEOMETRY#domrect
-I.DOMTokenList:~DOM4#interface-domtokenlist
+I.DOMTokenList:~DOM4#domtokenlist
 I.Document:~DOM4#document
 I.Element:~DOM4#element
 I.CSSPseudoElement:~CSSPSEUDO#csspseudoelement
@@ -310,8 +310,8 @@ I.GlobalEventHandlers:~WAPI#globaleventhandlers
 I.HTMLHyperlinkElementUtils:~HTMLlinks#htmlhyperlinkelementutils
 I.HTMLOrSVGOrMathMLElement:~HTMLdom#htmlorsvgelement
 I.LinkStyle:~CSSOM1#the-linkstyle-interface
-I.NodeList:~DOM4#interface-nodelist
-I.ShadowRoot:~DOM4#interface-shadowroot
+I.NodeList:~DOM4#nodelist
+I.ShadowRoot:~DOM4#shadowroot
 I.Window:~WINDOW#window
 I.WindowEventHandlers:~WAPI#windoweventhandlers
 
