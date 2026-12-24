@@ -116,8 +116,8 @@ return text;
 
 ●●options
 
-spec_date:2026-12-18
-trans_update:2026-12-12
+spec_date:2026-12-21
+trans_update:2026-12-25
 source_checked:261019
 page_state_key:HTML
 spec_status:LS
@@ -174,7 +174,6 @@ domparser:API/DOMParser
 CEReactions:~HEcustom#cereactions
 LegacyNullToEmptyString:~WEBIDLjs#LegacyNullToEmptyString
 
-E.DOMException:~WEBIDL#idl-DOMException
 E.HierarchyRequestError:~WEBIDL#hierarchyrequesterror
 E.InvalidAccessError:~WEBIDL#invalidaccesserror
 E.InvalidStateError:~WEBIDL#invalidstateerror
@@ -185,6 +184,7 @@ E.NoModificationAllowedError:~WEBIDL#nomodificationallowederror
 E.TypeError:~TC39#sec-native-error-types-used-in-this-standard-typeerror
 E.TypeError:~WEBIDL#exceptiondef-typeerror
 
+I.DOMException:~WEBIDL#idl-DOMException
 I.Node:~DOM4#node
 	I.Node:~DOM4#interface-node → ~node
 I.Element:~DOM4#element
@@ -356,6 +356,7 @@ et.readystatechange:~HTMLindex#event-readystatechange
 
 e.body:~HEsections#the-body-element
 e.head:~HEmetadata#the-head-element
+e.iframe:~HEembed#the-iframe-element
 e.html:~HEmetadata#the-html-element
 e.script:~HEscripting#the-script-element
 e.meta:~HEmetadata#the-meta-element
@@ -479,6 +480,8 @@ sc.~about_blank:~HTMLdep#about:blank
 文書:~HTMLdom#the-document-object
 	文書:~HTMLdom#document
 doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
+doc.破壊されたか:~HTMLdom#concept-document-destroyed
+doc.作動中な~streamしている~HTML構文解析器~群:~HTMLdom#active-streaming-html-parsers
 作動中な構文解析器:~HTMLdom#active-parser
 文書の現在の準備度を更新する:~HTMLdom#update-the-current-document-readiness
 	＠~HTMLdom#global-attributes
@@ -553,6 +556,8 @@ doc.初期~about_blankか:~HTMLdom#is-initial-about:blank
 	＠~HTMLparsing#stop-parsing
 処理待ち~textを一掃する:~HTMLparsing#flush-pending-text
 構文解析器を中止する:~HTMLparsing#abort-a-parser
+文書が破壊されたときの手続き:~HTMLparsing#document-destroyed-steps
+素片~文脈~文書:~HTMLparsing#fragment-context-document
 
 ~XML素片の構文解析~algo:~HTMLxml#xml-fragment-parsing-algorithm
 
@@ -5239,6 +5244,16 @@ While streaming, content is inserted before the node that was node's next siblin
 </dl>
 
 <p class="note">注記：
+これらすべての~methodは、
+当の~HTML構文解析器~用の文脈を供する要素の`~node文書$の`破壊されたか$docが ~T をとる場合（例えば，その `iframe$e 【当の文書を埋込んでいるそれ】が除去された），
+`InvalidStateError$E 例外を投出する。
+当の文書が~streamしている間に破壊された場合、
+当の~streamは， `InvalidStateError$E 例外で~errorになる。
+◎
+All of these methods throw an "InvalidStateError" DOMException if the node document of the element that provides context for the HTML parser has been destroyed (for example, because its iframe was removed). The stream errors with an "InvalidStateError" DOMException if that document is destroyed while streaming.
+</p>
+
+<p class="note">注記：
 当の~streamへ書込まれた~chunkたちは、
 文字列へ変換される
 — ~byte列
@@ -6037,6 +6052,15 @@ Let context be the parser context element given target.
 If context's local name is "script" and context's namespace is the HTML namespace or the SVG namespace, then throw a "NotSupportedError" DOMException.
 </li>
 	<li>
+~IF［
+%文脈 の`~node文書$の`破壊されたか$doc ~EQ ~T
+］
+⇒
+~THROW `InvalidStateError$E
+◎
+If context's node document's destroyed is true, then throw an "InvalidStateError" DOMException.
+</li>
+	<li>
 %安全か ~LET ~IS［
 %~mode ~EQ `安全$i
 ］
@@ -6121,45 +6145,30 @@ Let writeError be null.
 </li>
 	<li>
 <p>
-~IF［
-%直後の子 ~NEQ ~NULL
-］
-⇒
-%構文解析器 の`直後の子が無効になったときの手続き$ ~SET 次の手続き
+%~streamを~errorにする ~LET 次の手続き
 ◎
-If referenceChild is non-null, then set parser's invalid reference child steps to the following steps＼
+Let errorStream be the following steps＼
 </p>
 
 <div class="algo">
 <p>
 手続きは、
 所与の
-( `~node$ %子 )
+( `DOMException$I ~obj %~error )
 に対し：
 ◎
-given child (a node):
+given error (a DOMException):
 </p>
 		<ol>
-			<li>
-~IF［
-%子 ~NEQ %直後の子
-］~OR［
-%直後の子 の`親$ ~EQ %~target
-］
-⇒
-~RET
-◎
-If child is not referenceChild, or referenceChild's parent is target, then return.
-</li>
 			<li>
 %構文解析器 の`直後の子が無効になったときの手続き$ ~SET ~NULL
 ◎
 Set parser's invalid reference child steps to null.
 </li>
 			<li>
-%~error ~LET %~realm 内に作成される新たな `HierarchyRequestError$E 例外
+%構文解析器 の`文書が破壊されたときの手続き$ ~SET ~NULL
 ◎
-Let error be a new "HierarchyRequestError" DOMException created in realm.
+Set parser's document destroyed steps to null.
 </li>
 			<li>
 %書込n~error ~SET %~error
@@ -6192,6 +6201,66 @@ If parser's fragment parser close promise is non-null, then reject parser's frag
 `素片~構文解析器を中止する$( %構文解析器 )
 ◎
 Abort parser.
+</li>
+		</ol>
+</div>
+	</li>
+	<li>
+<p>
+~IF［
+%直後の子 ~NEQ ~NULL
+］
+⇒
+%構文解析器 の`直後の子が無効になったときの手続き$ ~SET 次の手続き
+◎
+If referenceChild is non-null, then set parser's invalid reference child steps to the following steps＼
+</p>
+
+<div class="algo">
+<p>
+手続きは、
+所与の
+( `~node$ %子 )
+に対し：
+◎
+given child (a node):
+</p>
+		<ol>
+			<li>
+~IF［
+%子 ~NEQ %直後の子
+］~OR［
+%直後の子 の`親$ ~EQ %~target
+］
+⇒
+~RET
+◎
+If child is not referenceChild, or referenceChild's parent is target, then return.
+</li>
+			<li>
+%~streamを~errorにする( `新たな例外$( `HierarchyRequestError$E, %~realm ) )
+◎
+Run errorStream given a new "HierarchyRequestError" DOMException created in realm.
+</li> 
+			<li>
+<p>
+%構文解析器 の`文書が破壊されたときの手続き$ ~SET 次の手続き
+◎
+Set parser's document destroyed steps to the following steps:
+</p>
+
+<div class="algo">
+手続きは
+⇒
+%~streamを~errorにする( `新たな例外$( `InvalidStateError$E, %~realm ) )
+◎
+• Run errorStream given a new "InvalidStateError" DOMException created in realm.
+</div>
+			</li>
+			<li>
+%構文解析器 の`素片~文脈~文書$の`作動中な~streamしている~HTML構文解析器~群$docに %構文解析器 を`付加する$set
+◎
+Append parser to parser's fragment context document's active streaming HTML parsers.
 </li>
 		</ol>
 </div>

@@ -231,8 +231,8 @@ return text;
 
 ●●options
 
-spec_date:2026-12-18
-trans_update:2026-12-14
+spec_date:2026-12-21
+trans_update:2026-12-25
 source_checked:261213
 page_state_key:HTML
 spec_status:LS
@@ -840,6 +840,7 @@ V.元の挿入~mode:#original-insertion-mode
 ~template内容を構文解析して:#parsing-template-contents
 
 素片~文脈~要素:#fragment-context-element
+素片~文脈~文書:#fragment-context-document
 宣言的な~shadow根を許容するか:#allow-declarative-shadow-roots
 ~scriptingは不能化されたか:#parser-scripting-disabled
 ~script~target文書:#script-target-document
@@ -853,6 +854,7 @@ V.元の挿入~mode:#original-insertion-mode
 無毒化-:#sanitize
 挿入~target~redirection~map:#insertion-target-redirection-map
 	~redirect:#insertion-target-redirection-map
+文書が破壊されたときの手続き:#document-destroyed-steps
 直後の子が無効になったときの手続き:#invalid-reference-child-steps
 
 	●§ ~token化
@@ -1058,6 +1060,7 @@ hH.replace:~HTMLnav#navigationhistorybehavior-replace
 doc.~pageを示しているか:~HTMLlifecycle#page-showing
 読込ngを完全に終わらす:~HTMLlifecycle#completely-finish-loading
 	＠~HTMLlifecycle#destroy-a-document
+	＠~HTMLlifecycle#mark-a-document-as-destroyed
 
 ~page遷移~eventを発火する:~HTMLnavAPI#fire-a-page-transition-event
 
@@ -1077,6 +1080,7 @@ fe.値:~HTMLforms#concept-fe-value
 ~body要素:~HTMLdom#the-body-element-2
 doc.~load計時~報:~HTMLdom#load-timing-info
 doc.読込ng中における~WebDriver-BiDi用の~navi~ID:~HTMLdom#concept-document-navigation-id
+doc.作動中な~streamしている~HTML構文解析器~群:~HTMLdom#active-streaming-html-parsers
 文書の現在の準備度を更新する:~HTMLdom#update-the-current-document-readiness
 具現化を阻まなくする:~HTMLdom#unblock-rendering
 ~DOMContentLoaded~event開始~時刻:~HTMLdom#dom-content-loaded-event-start-time
@@ -1109,6 +1113,7 @@ doc.読込んだとき印刷するか:~HTMLGAPI#print-when-loaded
 実装定義:~INFRA#implementation-defined
 ~list:~INFRA#list
 付加する:~INFRA#list-append
+除去する:~INFRA#list-remove
 空にする:~INFRA#list-empty
 ~stack:~INFRA#stack
 	~pop
@@ -6946,10 +6951,22 @@ An HTML parser is parsing template contents if there is a template element on th
 ↓</dt>
 	<dd>
 ~NULL ／ある`要素$
-— 初期~時は~NULLとする。
+— 初期~時は ~NULL とする。
 ◎
 An Element-or-null fragment context element, initially null.
 </dd>
+
+	<dt>
+`素片~文脈~文書@
+◎
+↓</dt>
+	<dd>
+~NULL ／ある`文書$
+— 初期~時は ~NULL とする。
+◎
+A Document-or-null fragment context document, initially null.
+</dd>
+
 	<dt>
 `宣言的な~shadow根を許容するか@
 ◎
@@ -7176,7 +7193,7 @@ When an element is removed or replaced with its children as part of sanitization
 	<dt>
 `直後の子が無効になったときの手続き@
 ◎
-</dt>
+↓</dt>
 	<dd>
 ~NULL ／ ある`~node$を引数にとる~algo
 — 初期~時は ~NULL とする。
@@ -7192,6 +7209,23 @@ When an element is removed or replaced with its children as part of sanitization
 %子 を与える下で走る。
 ◎
 An algorithm-or-null invalid reference child steps, initially null, taking a Node. When non-null, they are run given the reference child when the parser's adjusted insertion location or stream HTML detects that it is no longer a child of the target parent.
+</dd>
+
+	<dt>
+`文書が破壊されたときの手続き@
+◎
+↓</dt>
+	<dd>
+~NULL／ある~algo
+— 初期~時は~NULL とする。
+◎
+An algorithm-or-null document destroyed steps, initially null.＼
+</dd>
+	<dd>
+~NULL でないときは、
+`素片~文脈~文書$が`破壊されたものとして~markされた＠~HTMLlifecycle#mark-a-document-as-destroyed$ときに走る。
+◎
+When non-null, they are run when the fragment context document is marked as destroyed.
 </dd>
 </dl>
 
@@ -24637,6 +24671,16 @@ If the parser's fragment context element is non-null (fragment case):
 </p>
 		<ol>
 			<li>
+%構文解析器 の`文書が破壊されたときの手続き$ ~SET ~NULL
+◎
+Set the parser's document destroyed steps to null.
+</li>
+			<li>
+%構文解析器 の`素片~文脈~文書$の`作動中な~streamしている~HTML構文解析器~群$docから %構文解析器 を`除去する$
+◎
+Remove the parser from the parser's fragment context document's active streaming HTML parsers.
+</li>
+			<li>
 <p>
 ~IF［
 %構文解析器 の`素片~構文解析器~close~promise$ ~NEQ ~NULL
@@ -25291,8 +25335,17 @@ If updateReadiness is true, then update the current document readiness to "compl
 ◎
 To run a fragment parser given parser (an HTML parser):
 </p>
-
-  <ol>
+<ol>
+	<li>
+%構文解析器 の`文書が破壊されたときの手続き$ ~SET ~NULL
+◎
+Set parser's document destroyed steps to null.
+</li>
+	<li>
+%構文解析器 の`素片~文脈~文書$の`作動中な~streamしている~HTML構文解析器~群$docから %構文解析器 を`除去する$
+◎
+Remove parser from parser's fragment context document's active streaming HTML parsers.
+</li>
 	<li>
 <p>
 ~IF［
@@ -27024,6 +27077,11 @@ associated with tempDocument.
 `素片~文脈~要素$ ~SET %文脈~要素
 ◎
 Set parser's fragment context element to contextElement.
+</li>
+			<li>
+`素片~文脈~文書$ ~SET %文脈~文書
+◎
+Set parser's fragment context document to contextDocument.
 </li>
 			<li>
 `宣言的な~shadow根を許容するか$ ~SET %宣言的な~shadow根を許容するか
