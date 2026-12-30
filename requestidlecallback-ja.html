@@ -157,8 +157,8 @@ return text;
 ●●options
 
 spec_title:requestIdleCallback()
-spec_date:2025-05-21
-trans_update:2025-05-24
+spec_date:2026-12-11
+trans_update:2026-12-31
 source_checked:210617
 page_state_key:TIMING
 original_url:https://w3c.github.io/requestidlecallback/
@@ -259,10 +259,12 @@ m.setTimeout:~HTMLGAPI#dom-settimeout
 
 	●用語（他
 時刻起点:~HRTIME#dfn-time-origin
-現在の高分解能~時刻:~HRTIME#dfn-current-high-resolution-time
 粗化する:~HRTIME#dfn-coarsen-time
+粗化した共有される現在の時刻:~HRTIME#dfn-coarsened-shared-current-time
 
 可視性~状態:~HTMLinteraction#visibility-state
+
+関連な設定群~obj:~WAPI#relevant-settings-object
 ~task:~WAPI#concept-task
 ~taskを~queueする:~WAPI#queue-a-task
 ~task~source:~WAPI#task-source
@@ -378,7 +380,6 @@ main-thread:main thread:::メインスレッド
 	●保安
 統計的:statistical:~
 分解能:resolution:~
-高分解能:high resolution:~
 粗化-:coarsen:粗く
 
 	●未分類
@@ -1112,7 +1113,7 @@ partial interface `Window$I {
 };
 
 dictionary `IdleRequestOptions@I {
-  `unsigned long$ `timeout@m;
+  `unsigned long$ `timeout@m = 0;
 };
 
 [`Exposed$=Window]
@@ -1171,9 +1172,9 @@ An idle callback identifier, which is a number which MUST initially be zero.
 <div class="algo">
 <p>
 `requestIdleCallback(callback, options)@m
-~method~手続きは：
+~method手続きは：
 ◎
-When requestIdleCallback(callback, options) is invoked with a given IdleRequestCallback and optional IdleRequestOptions, the user agent MUST run the following steps:
+When requestIdleCallback(callback, options) is invoked with a given IdleRequestCallback and IdleRequestOptions, the user agent MUST run the following steps:
 </p>
 <ol>
 	<li>
@@ -1216,35 +1217,44 @@ The following steps run in parallel and queue a timer similar to setTimeout() if
 </p>
 	</li>
 	<li>
+%~timeout ~LET %options[ "`timeout$m" ]
+◎
+Let timeout be options["timeout"].
+</li>
+	<li>
 <p>
 ~IF［
-%options に `timeout$m ~memberは在る
-］~AND［
-その値 ~GT 0
+%~timeout ~GT 0
 ］：
 ◎
-If the timeout property is present in options and has a positive value:
+If timeout is greater than 0:
 </p>
-		<ol >
+		<ol>
 			<li>
-%~timeout ~LET
-現在の時刻 ~PLUS ( `timeout^m ~memberの値を~milli秒数として解釈した結果 )
+%終了~時刻 ~SET 現在の時刻から %~timeout ~milli秒~後の時刻
 ◎
 ↓</li>
 			<li>
+<p>
+~AND↓ が満たされるまで待機する
+</p>
+				<ul>
+					<li>
+%終了~時刻 に達した
+</li>
+					<li>
+この~algoの他の呼出nのうち，
+次を満たすものは無い
+⇒
 ［
-現在の時刻 ~GTE %~timeout
-］になるまで待機する
+この~algoの中で待機していて完了していない
+］~AND［
+その呼出nの %終了~時刻 は この呼出nの %終了~時刻 より過去である
+］
+</li>
+				</ul>
 ◎
 Wait for timeout milliseconds.
-</li>
-			<li>
-~IF［
-この~algoの他の呼出nにて，この~algoの中で待機しているもののうち，［
-そこでの %~timeout ~LT この %~timeout
-］なるものがある
-⇒
-それらすべてが この~algoを完了するまで待機する
 ◎
 Wait until all invocations of this algorithm, whose timeout added to their posted time occurred before this one's, have completed.
 </li>
@@ -1315,7 +1325,7 @@ The cancelIdleCallback() method is used to cancel a previously made request to s
 <div class="algo">
 <p>
 `cancelIdleCallback(handle)@m
-~method~手続きは：
+~method手続きは：
 ◎
 When cancelIdleCallback(handle) is invoked, the user agent MUST run the following steps:
 </p>
@@ -1370,16 +1380,16 @@ Each IdleDeadline has an associated get deadline time algorithm, which returns a
 <div class="algo">
 <p>
 `timeRemaining()@m
-~method~手続きは：
+~method手続きは：
 ◎
 When the timeRemaining() method is invoked on an IdleDeadline object it MUST＼
-↓return the remaining duration before the deadline expires as a DOMHighResTimeStamp, which SHOULD be enough to allow measurement while preventing timing attack - see "Privacy and Security" section of [HR-TIME]. This value is calculated by performing the following steps:
+↓ return the remaining duration before the deadline expires as a DOMHighResTimeStamp, which SHOULD be enough to allow measurement while preventing timing attack - see "Privacy and Security" section of [HR-TIME]. This value is calculated by performing the following steps:
 </p>
 <ol>
 	<li>
-%今 ~LET `現在の高分解能~時刻$()
+%今 ~LET `粗化した共有される現在の時刻$( コレに`関連な設定群~obj$の`非同一-生成元~能力は隔離されるか？$enV )
 ◎
-Let now be a DOMHighResTimeStamp representing current high resolution time in milliseconds.
+Let now be the coarsened shared current time given this's relevant settings object's cross-origin isolated capability.
 </li>
 	<li>
 %刻限 ~LET コレの`刻限~時刻を取得する~algo$()
@@ -1512,7 +1522,7 @@ The invoke idle callback timeout algorithm sets timeout to true to specify that 
 `遊休~期間を開始する@
 ~algoは、
 所与の
-( `Window$I %window, `DOMHighResTimeStamp$I を返す~algo %刻限を取得する )
+( `Window$I %~window, `DOMHighResTimeStamp$I を返す~algo %刻限を取得する )
 に対し：
 ◎
 To start an idle period given Window window and getDeadline, an algorithm that returns a DOMHighResTimeStamp: [HR-TIME]
@@ -1555,7 +1565,7 @@ This is intended to allow user agents to delay the start of idle periods as need
 </p>
 	</li>
 	<li>
-%window の`遊休~callback~list$を成す
+%~window の`遊休~callback~list$を成す
 ~EACH( %遊休~callback )
 に対し
 ⇒
@@ -1577,7 +1587,7 @@ Clear pending_list.
 <div class="algo">
 手続きは
 ⇒
-`遊休~callbackを呼出す$( %window, %刻限を取得する )
+`遊休~callbackを呼出す$( %~window, %刻限を取得する )
 </div>
 ◎
 Queue a task on the queue associated with the idle-task task source, which performs the steps defined in the invoke idle callbacks algorithm with window and getDeadline as parameters.
@@ -1618,7 +1628,7 @@ The time between now and the deadline is referred to as the idle period. There c
 `遊休~callbackを呼出す@
 ~algoは、
 所与の
-( `Window$I %window, `DOMHighResTimeStamp$I を返す~algo %刻限を取得する )
+( `Window$I %~window, `DOMHighResTimeStamp$I を返す~algo %刻限を取得する )
 に対し：
 ◎
 To invoke idle callbacks algorithm given Window window and getDeadline, an algorithm returning a DOMHighResTimeStamp: [HR-TIME].
@@ -1635,8 +1645,13 @@ To invoke idle callbacks algorithm given Window window and getDeadline, an algor
 If the user-agent believes it should end the idle period early due to newly scheduled high-priority work, return from the algorithm.
 </li>
 	<li>
+%今 ~LET `粗化した共有される現在の時刻$( %~window に`関連な設定群~obj$の`非同一-生成元~能力は隔離されるか？$enV )
+◎
+Let now be the coarsened shared current time given window's relevant settings object's cross-origin isolated capability.
+</li>
+	<li>
 ~IF［
-現在の時刻 ~GTE %刻限を取得する()
+%今 ~GTE %刻限を取得する()
 ］
 ⇒
 ~RET
@@ -1644,7 +1659,7 @@ If the user-agent believes it should end the idle period early due to newly sche
 If now is less than the result of calling getDeadline and＼
 </li>
 	<li>
-%遊休~callback~list ~LET %window の`遊休~callback~list$
+%遊休~callback~list ~LET %~window の`遊休~callback~list$
 ◎
 ↓</li>
 	<li>
@@ -1668,14 +1683,14 @@ the window's list of runnable idle callbacks is not empty:
 	<li>
 %遊休~callback~list から %遊休~callback を除去する【！Pop】
 ◎
-Pop the top callback from window's list of runnable idle callbacks.
+• Pop the top callback from window's list of runnable idle callbacks.
 </li>
 	<li>
 `遊休~刻限を作成して遊休~callbackを呼出す$( %遊休~callback, %刻限を取得する, ~F )
 ◎
-Let deadlineArg be a new IdleDeadline whose get deadline time algorithm is getDeadline.
+• Let deadlineArg be a new IdleDeadline whose get deadline time algorithm is getDeadline.
 ◎
-Invoke callback with « deadlineArg » and "report".
+• Invoke callback with « deadlineArg » and "report".
 </li>
 	<li>
 <p>
@@ -1691,10 +1706,10 @@ Invoke callback with « deadlineArg » and "report".
 <div class="algo">
 手続きは
 ⇒
-`遊休~callbackを呼出す$( %window, %刻限を取得する )
+`遊休~callbackを呼出す$( %~window, %刻限を取得する )
 </div>
 ◎
-If window's list of runnable idle callbacks is not empty, queue a task which performs the steps in the invoke idle callbacks algorithm with getDeadline and window as a parameters and return from this algorithm
+• If window's list of runnable idle callbacks is not empty, queue a task which performs the steps in the invoke idle callbacks algorithm with getDeadline and window as a parameters and return from this algorithm
 </li>
 </ol>
 
@@ -1717,7 +1732,7 @@ The user agent is free to end an idle period early, even if deadline has not yet
 `~timeoutした遊休~callbackを呼出す@
 ~algoは、
 所与の
-( %window, %~handle )
+( %~window, %~handle )
 に対し：
 ◎
 The invoke idle callback timeout algorithm:
@@ -1725,7 +1740,7 @@ The invoke idle callback timeout algorithm:
 <ol>
 	<li>
 %遊休~callback ~LET
-%window の`遊休~callback~list$内に［
+%~window の`遊休~callback~list$内に［
 `~handle$ ~EQ %~handle
 ］を満たす`遊休~callback$は［
 在るならば それ ／
@@ -1744,21 +1759,25 @@ Let callback be the result of finding the entry in window's list of idle request
 If callback is not undefined:
 </li>
 	<li>
-%window の`遊休~callback~list$から %遊休~callback を除去する
+%~window の`遊休~callback~list$から %遊休~callback を除去する
 ◎
 Remove callback from both window's list of idle request callbacks and the list of runnable idle callbacks.
 </li>
 	<li>
-%今 ~LET 現在の時刻
+%今 ~LET `粗化した共有される現在の時刻$( %~window に`関連な設定群~obj$の`非同一-生成元~能力は隔離されるか？$enV )
 ◎
-Let now be the current time.
+Let now be the coarsened shared current time given window's relevant settings object's cross-origin isolated capability.
 </li>
 	<li>
-%刻限を取得する ~LET %今 を返す~algo
-◎
-↓</li>
-	<li>
-`遊休~刻限を作成して遊休~callbackを呼出す$( %遊休~callback, %刻限を取得する, ~T )
+<p>
+`遊休~刻限を作成して遊休~callbackを呼出す$( %遊休~callback, 次の手続き, ~T )
+</p>
+
+<div class="algo">
+手続きは
+⇒
+~RET %今
+</div>
 ◎
 Let deadlineArg be a new IdleDeadline. Set the get deadline time algorithm associated with deadlineArg to an algorithm returning now and set the timeout associated with deadlineArg to true.
 ◎
