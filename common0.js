@@ -2642,6 +2642,7 @@ promise:
 時間:time:~
 	時間~越し:over time
 計時:timing::~
+計時-:time::~
 時列線:timeline::~::タイムライン
 存続期間:lifetime::~
 日付:date::~

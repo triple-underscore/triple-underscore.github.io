@@ -105,9 +105,9 @@ return text;
 
 ●●options
 spec_title:Paint Timing
-spec_date:2026-10-14
-trans_update:2025-10-29
-source_checked:240112
+spec_date:2026-12-25
+trans_update:2026-12-31
+source_checked:261225
 page_state_key:TIMING
 original_url:https://w3c.github.io/paint-timing/
 	abbr_url:
@@ -126,6 +126,8 @@ p:property
 t:type
 v:value
 st:attr-state
+et:event-type
+h:header
 
 ●●tag_map
 I:code
@@ -133,8 +135,10 @@ m:code
 e:code
 a:code
 st:span
+et:code
 p:code
 v:code
+h:code
 i:i
 t:var
 
@@ -162,24 +166,33 @@ I.SVGImageElement:~SVGembedded#InterfaceSVGImageElement
 I.HTMLImageElement:~HEimages#htmlimageelement
 I.HTMLVideoElement:~HEmedia#htmlvideoelement
 I.Text:~DOM4#text
+I.MessageChannel:~HTMLcomms#messagechannel
+I.PerformanceObserver:~TIMELINE#performanceobserver
+I.IntersectionObserver:~INTERSECTIONOBSERVER#intersectionobserver
+I.ResizeObserver:~CSSWG/resize-observer-1/#resizeobserver
+I.Window:~WINDOW#window
 	I.Element:~DOM4#element → 要素
 	I.Document:~DOM4#document → 文書
+	I.Node → ~node
+
 
 m.paintTime:#dom-painttimingmixin-painttime
 m.presentationTime:#dom-painttimingmixin-presentationtime
+m.renderTime:#dom-painttimingmixin-rendertime
 
 m.toJSON:#dom-performancepainttiming-tojson
 
+m.navigationId:~TIMELINE#dom-performanceentry-navigationid
 m.duration:~TIMELINE#dom-performanceentry-duration
 m.entryType:~TIMELINE#dom-performanceentry-entrytype
 m.name:~TIMELINE#dom-performanceentry-name
 m.startTime:~TIMELINE#dom-performanceentry-starttime
 m.supportedEntryTypes:~TIMELINE#dom-performanceobserver-supportedentrytypes
-
-m.renderTime:~LCPAINT#dom-largestcontentfulpaint-rendertime
+m.responseEnd:~RESOURCE-TIMING#dom-performanceresourcetiming-responseend
 
 m.getBoundingClientRect:~CSSOMVIEW#dom-element-getboundingclientrect
 
+m.requestAnimationFrame:~HTMLGAPI#dom-animationframeprovider-requestanimationframe
 
 p.background-image:~CSSBG#propdef-background-image
 p.background-size:~CSSBG#propdef-background-size
@@ -207,12 +220,14 @@ e.svg:~SVGstruct#elementdef-svg
 
 a.value:~HEinput#attr-input-value
 
+h.Timing-Allow-Origin:~RESOURCE-TIMING#timing-allow-origin
+
 	●用語
 塗り:#paint
 塗り計時に適格:#paint-timing-eligible
 最初の塗り:#first-paint
 最初の有内容な塗り:#first-contentful-paint
-最初の有内容な塗りを報告するべき:#should-report-first-contentful-paint
+最初の有内容な塗りを報告するべきか否か:#should-report-first-contentful-paint
 
 有内容:#contentful
 有内容な画像:#contentful-image
@@ -235,15 +250,43 @@ piR.読込n時刻:#pending-image-record-loadtime
 描画~処理待ち画像~群:#images-pending-rendering
 描画された~textを伴う要素~群:#set-of-elements-with-rendered-text
 読込ngを完遂した画像を処理する:#process-an-image-that-finished-loading
-塗り計時~用に公開されて:#exposed-for-paint-timing
+塗り計時~用に公開されるか否か:#exposed-for-paint-timing
 
 ptM.塗り計時~報:#painttimingmixin-paint-timing-info
 塗り計時~報:#paint-timing-info
 ptI.描画~更新~終了~時刻:#paint-timing-info-rendering-update-end-time
 ptI.実装定義な呈示~時刻:#paint-timing-info-implementation-defined-presentation-time
 既定の塗り時刻印:#default-paint-timestamp
-
 空でない~text:#non-empty
+塗り計時された処理能~entryを~queueする:#queue-a-paint-timed-performanceentry
+最初の塗りを報告するべきか否か:#should-report-first-paint
+塗り計時たちを排出する:#flush-paint-timings
+処理待ちな塗り計時された~entry群:#pending-paint-timed-entries
+
+
+	●用語（計時
+処理能~時列線~task~source:~TIMELINE#dfn-performance-timeline-task-source
+処理能~entryを~queueする:~TIMELINE#dfn-queue-a-performanceentry
+現在の高分解能~時刻:~HRTIME#dfn-current-high-resolution-time
+
+現在の~navi~ID:~TIMELINE#dfn-current-navigation-id
+pT.~navi~ID:~TIMELINE#dfn-navigation-id
+
+長い~animation~frame:~LONGAF#long-animation-frame
+doc.現在の~frame計時~報:~LONGAF#current-frame-timing-info
+長い~animation~frame~entryを~queueする:~LONGAF#queue-a-long-animation-frame-entry
+長い~animation~frame~entryたちを排出する:~LONGAF#flush-long-animation-frame-entries
+
+~event計時~fallback描画~時刻を記録する:~EVENT-TIMING#record-event-timing-fallback-render-time
+~event計時~entryたちを排出する:~EVENT-TIMING#flush-event-timing-entries
+~event計時を報告する:~EVENT-TIMING#report-event-timing
+
+容器~計時~entryたちを排出する:~CONTAINER-TIMING#flush-container-timing-entries
+
+最~大な有内容な塗りを報告する:~LCPAINT#report-largest-contentful-paint
+
+要素~計時を報告する:~ELEMENT-TIMING#report-element-timing
+
 
 	●用語（外部
 新たな~obj:~WEBIDLjs#new
@@ -258,28 +301,25 @@ ptI.実装定義な呈示~時刻:#paint-timing-info-implementation-defined-prese
 sct.~item:~INFRA#struct-item
 ~list:~INFRA#list
 付加する:~INFRA#list-append
+除去する:~INFRA#list-remove
 set.付加する:~INFRA#set-append
+~cloneする:~INFRA#list-clone
+空:~INFRA#list-is-empty
+空にする:~INFRA#list-empty
+
 
 並列的:~HTMLINFRA#in-parallel
 
 url.~scheme:~URL1#concept-url-scheme
-
-処理能~時列線~task~source:~TIMELINE#dfn-performance-timeline-task-source
-処理能~entryを~queueする:~TIMELINE#dfn-queue-a-performanceentry
-現在の高分解能~時刻:~HRTIME#dfn-current-high-resolution-time
-要素の計時を報告する:https://wicg.github.io/element-timing/#report-element-timing
-最~大な有内容な塗りを報告する:https://w3c.github.io/largest-contentful-paint/#report-largest-contentful-paint
-
-doc.現在の~frame計時~報:~LONGAF#current-frame-timing-info
-長い~animation~frame~entryを~queueする:~LONGAF#queue-a-long-animation-frame-entry
 
 要素:~DOM4#concept-element
 子孫:~DOM4#concept-tree-descendant
 根:~DOM4#concept-tree-root
 接続されて:~DOM4#connected
 文書:~DOM4#concept-document
-子孫~text内容:~DOM4#concept-descendant-text-content
-~text内容:~HTMLdom#text-content
+~shadow~tree:~DOM4#concept-shadow-tree
+~node:~DOM4#concept-node
+~tree順序:~DOM4#concept-tree-order
 
 表現-:~HTMLdom#represents
 画像~要請:~HEimages#image-request
@@ -293,7 +333,8 @@ st.部分的に可用:~HEimages#img-inc
 可用な画像:~HEimages#img-available
 ~poster~frame:~HEmedia#poster-frame
 
-入子な閲覧~文脈:~BROWSERS#nested-browsing-context
+入子な閲覧~文脈:#_nested-browsing-context
+	入子な閲覧~文脈:~BROWSERS#nested-browsing-context
 ~top-level閲覧~文脈:~HTMLds#top-level-browsing-context
 閲覧~文脈:~HTMLds#browsing-context
 属する閲覧~文脈:~HTMLds#concept-document-bc
@@ -303,7 +344,7 @@ st.部分的に可用:~HEimages#img-inc
 
 描画を更新する手続き:~WAPI#update-the-rendering
 	:~WAPI#event-loop-processing-model
-~event~loop処理~model:~WAPI#event-loop-processing-model
+~event~loop:~WAPI#event-loop
 関連な設定群~obj:~WAPI#relevant-settings-object
 関連な~realm:~WAPI#concept-relevant-realm
 関連な大域~obj:~WAPI#concept-relevant-global
@@ -325,8 +366,11 @@ enV.非同一-生成元~能力は隔離されるか？:~WAPI#concept-settings-ob
 
 ●●words_table1
 
-EVENT-TIMING:event-timing-ja.html
 LCPAINT:https://w3c.github.io/largest-contentful-paint/
+	EVENT-TIMING:event-timing-ja.html
+EVENT-TIMING:https://w3c.github.io/event-timing/
+ELEMENT-TIMING:https://w3c.github.io/element-timing/
+CONTAINER-TIMING:https://w3c.github.io/container-timing/
 
 ●●words_table
 
@@ -347,6 +391,7 @@ typographic::::タイポグラフィック
 	typographicな:typographical
 不透明度:opacity::~
 書体:face::~::フェース
+隠され:hideされ:~
 
 	●計時／塗り／perf
 阻み:block::~::ブロック
@@ -362,6 +407,7 @@ typographic::::タイポグラフィック
 塗り:paint::~
 塗る:paintする::~
 塗られ:paintされ::~
+塗った:paintした::~
 	塗るために:painting
 	塗り可能:paintable
 	最初の有内容な塗り:first contentful paint／:FCP
@@ -371,10 +417,13 @@ typographic::::タイポグラフィック
 	塗り計時:paint-timing／paint timing
 milli::::ミリ
 	~milli秒数で:millisecond
+moment:
+粗化:coarsening:~
 粗化-:coarsen:粗く
 粗く:coarseに:~
 	より粗く:coarser
 長い:long::~
+timer::::タイマー
 
 	処理能~entryを~queueする:Add the PerformanceEntry
 	-:record
@@ -389,15 +438,23 @@ milli::::ミリ
 	時点:when the point
 	起こる:happen
 	整数倍になるよう切り上げ:the next multiple
+	塗り計時されない:Non-painted
+	計時され:timed
 
 	●処理一般
 pipeline:
 	何もしない:do nothing
 処理待ち:pending:~
-書出す:flushする::書き出す
+排出-:flush::~
 toJSON:
 	-:ctx
 cycle::::サイクル
+増分-:increment:~
+
+	〜前の:pre-
+	〜後の:post-
+	に先立って:ahead of
+	~queue済みでない:unqueued
 
 	●変数
 	%限界~矩形:boundingRect
@@ -412,11 +469,18 @@ cycle::::サイクル
 	%文書:document
 	%塗られた画像~群:paintedImages
 	%塗られた~text~node群:paintedTextNodes
-	%塗り計時~群を書出す:flushPaintTimings
-	%文書:doc
-	%報告-済み塗り群:reportedPaints
+	%塗り計時~群を排出する:flushPaintTimings
 	%~text:text
 	%大域~obj:-
+	%大域~obj:global
+	%~entry群:-
+	%処理待ち~entry群:pendingEntries
+	%容器~entry群:containerEntries
+	%~event~entry群:eventEntries
+	%長い~animation~frame~entry群:longAnimationFrameEntries
+	%~window:window
+	%呈示~時刻:presentationTime
+	%新たな~entry:newEntry
 
 	●仕様
 
@@ -432,15 +496,23 @@ cycle::::サイクル
 統一化-:unify:~
 厳格:rigorous:~
 為す:makeする:~
+不問な:agnosticな:依らない
+opt-in:
+	opt-in:opt into
 
-	関知する:aware of
 	対照的に:By contrast
 	とても:very
 	導いた:lead した
 	~~意見:input
 	満たす:apply
 	注記-:note
-	依らなく:agnostic
+	`HTML$r:HTML standard
+	`HTML$r:HTML Standard
+	に依存する:dependent
+	委ねられ:left
+	認可されない:unapproved
+	優先する:prioritize
+	範疇に入る:falls within 〜 window
 
 	●未分類
 解析:analytics:~
@@ -448,6 +520,13 @@ cycle::::サイクル
 露呈-:reveal:露わに
 main:
 内包-:include::~
+下流の:downstream:~
+到着-:arrive:~
+回復-:recover:~
+近似-:approximate:~
+近似:approximation:~
+表口:surface::口
+段階:phase:~
 
 	含まれない:exclude
 	文字列:DOMString
@@ -458,12 +537,12 @@ main:
 	-:instance
 	-:possible
 	-:target
-	転換-:turn into
 	初期~時:initiallize
 	満たす:apply
 	-:choose
 	-:know
-	含める:includeする
+	含める:include
+	含む:include
 	始まる:begin
 	指して:point
 	漠然と:vague
@@ -480,9 +559,23 @@ main:
 	〜個以上は:at least
 	〜の他に:in addition to
 	少なくとも，:at the very least
+	^en:VSync
+	^en:display refresh rate
+	^en:compositor cadence
+	^en:frame-cadence
+	より以前の:earlier
+	共に:co-
+	仔細に:closely
+	密接に:closely
+	なり得る:can potentially
+	互いの:vice versa
+	属する:belong
+	`接続されて$いない:disconnected
 
 ●●ref_normative
 
+[CONTAINER-TIMING]
+    ＜Container Timing API＞. Editor's Draft. URL: https://w3c.github.io/container-timing/
 [CSS-BACKGROUNDS-3]
     Elika Etemad; Brad Kemper. ＜CSS Backgrounds and Borders Module Level 3＞. URL: https://drafts.csswg.org/css-backgrounds/
 [CSS-CASCADE-5]
@@ -490,11 +583,17 @@ main:
 [CSS-COLOR-3]
     Tantek Çelik; Chris Lilley; David Baron. ＜CSS Color Module Level 3＞. URL: https://drafts.csswg.org/css-color-3/
 [CSS-DISPLAY-4]
-    Elika Etemad; Tab Atkins Jr.. ＜CSS Display Module Level 4＞. URL: https://drafts.csswg.org/css-display-4/
+    Tab Atkins Jr.; Elika Etemad. ＜CSS Display Module Level 4＞. URL: https://drafts.csswg.org/css-display-4/
 [CSS-FONTS-4]
     Chris Lilley. ＜CSS Fonts Module Level 4＞. URL: https://drafts.csswg.org/css-fonts-4/
+[CSS-IMAGES-3]
+    Tab Atkins Jr.; Elika Etemad; Lea Verou. ＜CSS Images Module Level 3＞. URL: https://drafts.csswg.org/css-images-3/
+[CSS-PSEUDO-4]
+    Elika Etemad; Alan Stearns. ＜CSS Pseudo-Elements Module Level 4＞. URL: https://drafts.csswg.org/css-pseudo-4/
 [CSS-TEXT-4]
     Elika Etemad; et al. ＜CSS Text Module Level 4＞. URL: https://drafts.csswg.org/css-text-4/
+[CSS-VALUES-4]
+    Tab Atkins Jr.; Elika Etemad. ＜CSS Values and Units Module Level 4＞. URL: https://drafts.csswg.org/css-values-4/
 [CSS2]
     Bert Bos; et al. ＜Cascading Style Sheets Level 2 Revision 1 (CSS 2.1) Specification＞. URL: https://drafts.csswg.org/css2/
 [CSSOM-VIEW-1]
@@ -503,14 +602,26 @@ main:
     Anne van Kesteren. ＜DOM Standard＞. Living Standard. URL: https://dom.spec.whatwg.org/
 [ELEMENT-TIMING]
     ＜Element Timing API＞. Editor's Draft. URL: https://w3c.github.io/element-timing/
-[HR-TIME-3]
+[EVENT-TIMING]
+    Michal Mocny. ＜Event Timing API＞. URL: https://w3c.github.io/event-timing/
+[HR-TIME]
     Yoav Weiss. ＜High Resolution Time＞. URL: https://w3c.github.io/hr-time/
 [HTML]
     Anne van Kesteren; et al. ＜HTML Standard＞. Living Standard. URL: https://html.spec.whatwg.org/multipage/
 [INFRA]
     Anne van Kesteren; Domenic Denicola. ＜Infra Standard＞. Living Standard. URL: https://infra.spec.whatwg.org/
+[INTERSECTION-OBSERVER]
+    Stefan Zager; Emilio Cobos Álvarez; Traian Captan. ＜Intersection Observer＞. URL: https://w3c.github.io/IntersectionObserver/
+[LARGEST-CONTENTFUL-PAINT]
+    Yoav Weiss; Michal Mocny. ＜Largest Contentful Paint＞. URL: https://w3c.github.io/largest-contentful-paint/
+[LONG-ANIMATION-FRAMES]
+    Noam Rosenthal. ＜Long Animation Frames API＞. URL: https://w3c.github.io/long-animation-frames/
 [PERFORMANCE-TIMELINE]
     Nicolas Pena Moreno. ＜Performance Timeline＞. URL: https://w3c.github.io/performance-timeline/
+[RESIZE-OBSERVER-1]
+    Aleks Totic; Greg Whitworth. ＜Resize Observer＞. URL: https://drafts.csswg.org/resize-observer/
+[RESOURCE-TIMING]
+    Yoav Weiss; Noam Rosenthal. ＜Resource Timing＞. URL: https://w3c.github.io/resource-timing/
 [RFC2119]
     S. Bradner. ＜Key words for use in RFCs to Indicate Requirement Levels＞. March 1997. Best Current Practice. URL: https://datatracker.ietf.org/doc/html/rfc2119
 [SELECTORS-4]
@@ -522,12 +633,6 @@ main:
 
 ●●ref_informative
 
-[EVENT-TIMING]
-    Michal Mocny. ＜Event Timing API＞. URL: https://w3c.github.io/event-timing/
-[LARGEST-CONTENTFUL-PAINT]
-    Yoav Weiss. ＜Largest Contentful Paint＞. URL: https://w3c.github.io/largest-contentful-paint/
-[LONG-ANIMATION-FRAMES]
-    Noam Rosenthal. ＜Long Animation Frames API＞. URL: https://w3c.github.io/long-animation-frames/
 [URL]
     Anne van Kesteren. ＜URL Standard＞. Living Standard. URL: https://url.spec.whatwg.org/
 
@@ -547,15 +652,17 @@ main:
 	https://www.w3.org/TR/paint-timing/
 公表履歴
 	https://www.w3.org/standards/history/paint-timing/
-
+テスト一式
+	https://github.com/web-platform-tests/wpt/tree/master/paint-timing
 フィードバック
 	<a href="https://github.com/w3c/paint-timing/issues/">GitHub</a>
 編集
-	<a href="mailto:iclelland@chromium.org">Ian Clelland</a> (Google)
+	<a href="mailto:mmocny@chromium.org">Michal Mocny</a> (Google)
 	<a href="mailto:nrosenthal@chromium.org">Noam Rosenthal</a> (Google)
 前任編集者
 	<a href="mailto:panicker@google.com">Shubhie Panicker</a> (Google)
 	<a href="mailto:npm@chromium.org">Nicolás Peña Moreno</a> (Google)
+	<a href="mailto:iclelland@chromium.org">Ian Clelland</a> (Google)
 commit 履歴
 	https://github.com/w3c/paint-timing/commits/main/
 公表者
@@ -596,6 +703,19 @@ This document defines an API that can be used to capture a series of key moments
 </p>
 
 	</section>
+	<section id="_conventions">
+<h2>【この訳に特有な表記規約】</h2>
+
+◎表記記号
+
+<p>
+この仕様に現れる語 “~entry” の多くは、
+処理能~entry
+— `PerformanceEntry$I ~obj —
+の略称である。
+</p>
+
+	</section>
 
 <main id="MAIN0">
 
@@ -632,7 +752,7 @@ Much of the purpose of a web browser is to translate HTML, CSS and image resourc
 他の文書も、
 塗りの測定を成す他の特定の~instanceを指定し得る。
 ◎
-This is a foundational document which specifies how to measure paint timing as a general-purpose mechanism. That foundation is then used to define the First Paint and First Contentful Paint metrics. Other specific instances of paint measurement may be specified in other documents.
+This is a foundational document which specifies how to measure paint timing as a general-purpose mechanism. That foundation is then used to define the First Paint and First Contentful Paint metrics. Other specific instances of paint measurement can be specified in other documents.
 </p>
 
 <p>
@@ -707,7 +827,7 @@ The primary difference between the two metrics is FP marks the first time the br
 
 <pre class="example lang-js">
 const %observer = new PerformanceObserver(function(%list) {
-    var %perfEntries = %list.getEntries();
+    const %perfEntries = %list.getEntries();
     for (const %perfEntry of %perfEntries) {
         /* <span class="comment">
 解析と監視~用に，~entryたちを処理して報告する…
@@ -748,11 +868,11 @@ the user agent has performed a "paint" (or "render") when it has converted the r
 描画~pipelineは とても複階的なので、
 そのときを指す時刻印は，［
 ~UAが この~pipelineにおいて~~記録可能な最新の時刻印
-］になるべきである（最善な労の下で）。
+］になることが意図される（最善な労の下で）。
 この~API用には、
-概して，表示-用の~frameが~OSに提出される時点が推奨される。
+概して，表示-用の~frameが~OSに提出される時点が利用される。
 ◎
-NOTE: The rendering pipeline is very complex, and the timestamp should be the latest timestamp the user agent is able to note in this pipeline (best effort). Typically the time at which the frame is submitted to the OS for display is recommended for this API.
+NOTE: The rendering pipeline is very complex, and the timestamp is intended to be the latest timestamp the user agent is able to note in this pipeline (best effort). Typically the time at which the frame is submitted to the OS for display is used for this API.
 </dd>
 
 	<dt>
@@ -763,18 +883,18 @@ A generated content pseudo-element is a paintable pseudo-element＼
 </dt>
 	<dd>
 <p>
-`生成d内容~疑似要素＠~CSSPSEUDO#generated-content$であって，次に挙げるすべてを満たすもの：
+~AND↓ を満たす`生成d内容~疑似要素＠~CSSPSEUDO#generated-content$：
 ◎
 when all of the following apply:
 </p>
 		<ul>
 			<li>
-`visibility$p の`使用~値$ ~EQ `visible^v
+その `visibility$p の`使用~値$ ~EQ `visible^v
 ◎
 The pseudo-element’s used visibility is visible.
 </li>
 			<li>
-`opacity$p の`使用~値$ ~GT 0
+その `opacity$p の`使用~値$ ~GT 0
 ◎
 The pseudo-element’s used opacity is greater than zero.
 </li>
@@ -794,14 +914,13 @@ A CSS image img is a contentful image＼
 </dt>
 	<dd>
 <p>
-`image$t による~CSS画像であって，次に挙げるすべてを満たすもの：
+~AND↓ を満たす~CSS画像：
 ◎
 when all of the following apply:
 </p>
-
 		<ul>
 			<li>
-`image$t は `url$t である
+当の画像を指定する `image$t は `url$t である
 ◎
 img is url valued.
 </li>
@@ -817,7 +936,9 @@ img is available.
 `空でない~text@
 </dt>
 	<dd>
-1 個~以上の`空白$でない文字を包含する文字列【！DOMString】。
+次を満たす文字列【！DOMString】
+⇒
+1 個~以上の`空白$でない文字を包含している
 ◎
 A DOMString is non-empty if it contains at least one character excluding document white space characters.
 </dd>
@@ -836,29 +957,37 @@ when one or more of the following apply:
 </p>
 		<ul>
 			<li>
+<div>
 <p>
-次を満たす`~text~node$が子に在る
-⇒
-［
+~AND↓ を満たす子が在る：
+</p>
+				<ul>
+					<li>
+`~text~node$である
+</li>
+					<li>
 `空でない~text$を表現している
-］~AND［
+</li>
+					<li>
 その `opacity$p の`使用~値$ ~GT 0 ~FN
-］
+</li>
+				</ul>
 ◎
 target has a text node child, representing non-empty text, and the node’s used opacity is greater than zero.
-</p>
+</div>
 
 <p class="note">注記：~FN
 これは、
-ある
-`~typographicな疑似要素＠~CSSPSEUDO#typographic-pseudos$が，
+あるあ`~typographicな疑似要素＠~CSSPSEUDO#typographic-pseudos$が，
 この~text~nodeの不透明度を上書きする事例を受持つ。
 ◎
 NOTE: this covers the case where a typographical pseudo-element would override the opacity of the text node.
 </p>
 			</li>
 			<li>
-`可用な画像$【！`画像$】を表現している`置換d要素$である
+次を満たす`置換d要素$である
+⇒
+`可用な画像$【！`画像$】を表現している
 ◎
 target is a replaced element representing an available image.
 </li>
@@ -941,7 +1070,7 @@ An element is timing-eligible＼
 </dt>
 	<dd>
 <p>
-~OR↓ を満たすもの：
+~OR↓ を満たす要素：
 ◎
 if it is one of the following:
 </p>
@@ -949,9 +1078,9 @@ if it is one of the following:
 			<li>
 次を満たす `img$e 要素である
 ⇒
-`有内容な画像$を表現している
+`可用な画像$を表現している
 ◎
-an img element representing a contentful image.
+an img element representing an available image.
 </li>
 			<li>
 次を満たす `image$e 要素である
@@ -968,17 +1097,14 @@ an image element inside an svg element.
 a video element with a poster frame.
 </li>
 			<li>
-次を満たす要素である
-⇒
 その `background-image$p ~propは`有内容な画像$を与えている
 ◎
-an element has a background-image which is a contentful image.
+an element that has a background-image which is a contentful image.
 </li>
 			<li>
-~text~nodeである
-【`子孫~text内容$は`空でない~text$である？】
+それが`所有する~text~node群$は`空$でない
 ◎
-a text node.
+an element that has a non-empty set of owned text nodes.
 </li>
 		</ul>
 	</dd>
@@ -1036,7 +1162,7 @@ An element el is paintable＼
 </dt>
 	<dd>
 <p>
-次に挙げるすべてを満たす`要素$
+~AND↓ を満たす`要素$
 ◎
 when all of the following apply:
 </p>
@@ -1047,15 +1173,15 @@ when all of the following apply:
 el is being rendered.
 </li>
 			<li>
-`visibility$p の`使用~値$ ~EQ `visible^v
+その `visibility$p の`使用~値$ ~EQ `visible^v
 ◎
 el’s used visibility is visible.
 </li>
 			<li>
 <p>
-自身, および そのどの先祖も，次を満たす
+自身, および その すべての先祖は，次を満たす
 ⇒
-`opacity$p の`使用~値$ ~GT 0
+その `opacity$p の`使用~値$ ~GT 0
 ◎
 el and all of its ancestors' used opacity is greater than zero.
 </p>
@@ -1100,29 +1226,6 @@ NOTE: As a general rule, an element is paintable if it is within the viewport, o
 	</dd>
 
 	<dt>
-`最初の塗り@
-（ `first paint^en ／ <abbr>FP</abbr> ）
-◎
-First paint
-</dt>
-	<dd>
-これに対応する~entryは、
-`DOMHighResTimeStamp$I 値を包含する
-— それは、
-~UAが~navi後に最初に何かを描画した時点を報告する。
-これには、
-既定の背景~塗りは含まれないが，［
-既定でない背景／`塗り可能$な~iframeを封入している~box
-］の塗りは含まれる。
-これは、
-開発者が~pageの読込nについて~careする最初の主要な時点
-— ~UAが~pageの描画を開始したとき —
-を表す。
-◎
-entry contains a DOMHighResTimeStamp reporting the time when the user agent first rendered after navigation. This excludes the default background paint, but includes non-default background paint and the enclosing box of a paintable iframe. This is the first key moment developers care about in page load – when the user agent has started to render the page.
-</dd>
-
-	<dt>
 `塗り計時に適格@
 （ `paint-timing eligible^en ）
 ◎
@@ -1145,13 +1248,20 @@ ctx is a top-level browsing context.
 ［
 `入子な閲覧~文脈$である
 ］~AND［
-~UAは、［
-この閲覧~文脈が塗り計時を報告する
-］よう環境設定されている
+~UAは、
+この閲覧~文脈が塗り計時を報告するよう環境設定されている
 ］
 ◎
 ctx is a nested browsing context, and the user agent has configured ctx to report paint timing.
 </p>
+
+<p class="trans-note">【
+用語
+`入子な閲覧~文脈@
+は、
+過去に `HTML$r に定義されていたが，廃された。
+その語義から，`~top-level閲覧~文脈$でない`閲覧~文脈$を意味すると思われる。
+】</p>
 
 <p class="note">注記：
 これは、［
@@ -1160,13 +1270,13 @@ ctx is a nested browsing context, and the user agent has configured ctx to repor
 ］ことを~UAに許容する。
 例えば，~UAは、
 非同一-生成元な~iframe用には，
-塗り計時を不能化するよう裁定してもヨイ
+塗り計時を不能化するよう裁定するかもしれない
 — 一部の局面においては、
 それらの塗り計時は［
 ~main~frameについての情報を露呈する
 ］かもしれないので。
 ◎
-NOTE: this allows user agents to enable paint-timing only for some of the frames, in addition to the main frame, if they so choose. For example, a user agent may decide to disable paint-timing for cross-origin iframes, as in some scenarios their paint-timing might reveal information about the main frame.
+NOTE: this allows user agents to enable paint-timing only for some of the frames, in addition to the main frame, if they so choose. For example, a user agent might decide to disable paint-timing for cross-origin iframes, as in some scenarios their paint-timing might reveal information about the main frame.
 </p>
 			</li>
 		</ul>
@@ -1197,29 +1307,32 @@ The PaintTimingMixin interface exposes timestamps related to the rendering cycle
 </p>
 
 <p>
-`paintTime$m 属性は，
-~event~loopを成す`描画を更新する手続き$の終端における時刻印を表現する一方で、
-`presentationTime$m は，当の~frameが利用者へ呈示されるとき刻まれる［
-実装に特有な時刻印
-］を表現する。
-`塗り計時を刻む$~algoは、
-~HTML標準において`描画を更新する手続き$から~callされ，
-これら両~属性を拡充する。
-◎
-The paintTime attribute represents the timestamp at the end of the update the rendering loop while the presentationTime represents an implementation-specific timestamp marked when the frame is presented to the user. The mark paint timing algorithm, called from update the rendering in the HTML standard, populates both attributes.
-</p>
-
-<p>
-処理能~entry内の塗り計時に依拠する属性
-（ `LargestContentfulPaint$I の `renderTime$m や `startTime$m など）
-は、
-通例的に［
-当の特定の時刻印たち【？】のうちいずれかではなく，`既定の塗り時刻印$
-］を返すので，［
+`paintTime$m 属性は，［
+`~event~loop$を成す`描画を更新する手続き$の終端における時刻印
+］を表現する
+（あるいは、［
+描画~更新が生じなかった場合
+］には 0 になる）
+一方で、
+`presentationTime$m 属性は，［
+当の~frameが利用者に呈示されたとき刻まれる，実装に特有な時刻印
+］を表現する
+（あるいは、［
+呈示~用の計時は~supportされない／呈示は生じなかった場合
+］には ~NULL になる）。
+`renderTime$m 属性は、
+`既定の塗り時刻印$
+（ `presentationTime$m が~NULL でないときは それ／
+他の場合は `paintTime$m ）
+を返す
+— それは、［
 `presentationTime$m を成す実装に特有な資質
-］に依らなくなる。
+］には不問な単独の時刻印を供する。
+`塗り計時を刻む$~algoは、
+`HTML$r における`描画を更新する手続き$から~callされ，
+これらの属性を拡充する。
 ◎
-Attributes in entries that rely on paint timing, like LargestContentfulPaint’s renderTime (as well as its startTime), usually return the default paint timestamp rather than one of the specific timestamps, making them agnostic to the implementation-specific nature of presentationTime.
+The paintTime attribute represents the timestamp at the end of the update the rendering loop (or 0 if no rendering update occurred), while the presentationTime attribute represents an implementation-specific timestamp marked when the frame is presented to the user (or null if presentation timing is not supported or presentation did not occur). The renderTime attribute returns the default paint timestamp (presentationTime when non-null, otherwise paintTime), providing a single timestamp that is agnostic to the implementation-specific nature of presentationTime. The mark paint timing algorithm, called from update the rendering in the HTML standard, populates these attributes.
 </p>
 
 		<section id="sec-PaintTimingMixin">
@@ -1230,24 +1343,27 @@ Attributes in entries that rely on paint timing, like LargestContentfulPaint’s
 interface mixin `PaintTimingMixin@I {
     readonly attribute `DOMHighResTimeStamp$I `paintTime$m;
     readonly attribute `DOMHighResTimeStamp$I? `presentationTime$m;
+    readonly attribute `DOMHighResTimeStamp$I `renderTime$m;
 };
 </pre>
 
 <p>
 `PaintTimingMixin$I ~interface~mixinを`内包-$【する~interfaceを`実装-$】している各~objには、
+次が結付けられる
+⇒
 `塗り計時~報@ptM
-が結付けられる
-— それは、［
+⇒
 ~NULL ／ある`塗り計時~報$
-］である。
+— 初期~時は ~NULL とする。
 ◎
-Objects including the PaintTimingMixin interface mixin have an associated paint timing info (null or a paint timing info).
+Objects including the PaintTimingMixin interface mixin have an associated paint timing info (null or a paint timing info), initially null.
 </p>
 
 <p>
 `塗り計時~報@
 は、
-次に挙げる`~item$sctを伴う`構造体$である：
+`構造体$であり，
+次に挙げる`~item$sctを伴う：
 ◎
 paint timing info is a struct. It has the following items:
 </p>
@@ -1263,10 +1379,11 @@ rendering update end time
 	<li>
 `実装定義な呈示~時刻@ptI
 ⇒
-~NULL ／ ある `DOMHighResTimeStamp$I
+~NULL ／ある `DOMHighResTimeStamp$I
+— 初期~時は ~NULL とする。
 ◎
 implementation-defined presentation time
-• Null or a DOMHighResTimeStamp
+• Null or a DOMHighResTimeStamp, initially null
 </li>
 </ul>
 
@@ -1274,51 +1391,80 @@ implementation-defined presentation time
 `paintTime@m
 取得子~手続きは
 ⇒
-~RET コレの`塗り計時~報$ptM~FN の`描画~更新~終了~時刻$ptI
+~RET コレの`塗り計時~報$ptMに応じて
+⇒＃
+~NULL ならば 0 ／
+~ELSE_ その`描画~更新~終了~時刻$ptI
 ◎
-The paintTime attribute’s getter step is to return this’s paint timing info’s rendering update end time.
+The paintTime attribute’s getter steps are:
+• If this’s paint timing info is null, return 0.
+• Return this’s paint timing info’s rendering update end time.
 </div>
 
 <div class="algo">
 `presentationTime@m
 取得子~手続きは
 ⇒
-【！if exists,】
-~RET コレの`塗り計時~報$ptM~FN の`実装定義な呈示~時刻$ptI
+~RET コレの`塗り計時~報$ptMに応じて
+⇒＃
+~NULL ならば ~NULL ／
+~ELSE_ その`実装定義な呈示~時刻$ptI
 ◎
-The presentationTime attribute’s getter step, if exists, is to return this’s paint timing info’s implementation-defined presentation time.
+The presentationTime attribute’s getter steps are:
+• If this’s paint timing info is null, return null.
+• Return this’s paint timing info’s implementation-defined presentation time.
 </div>
 
-<p class="trans-note">【~FN
-`塗り計時~報$ptM ~EQ ~NULL の場合にどうなるか指定されていないが、
-この仕様が定義する~interface（ `PerformancePaintTiming$I ）においては， ~NULL をとり得ない。
-】</p>
+<div class="algo">
+`renderTime@m
+取得子~手続きは
+⇒
+~RET `既定の塗り時刻印$( コレの`塗り計時~報$ptM )
+◎
+The renderTime attribute’s getter step is to return the default paint timestamp for this’s paint timing info.
+</div>
 
 <div class="algo">
 <p>
 `既定の塗り時刻印@
-は、
+を取得する~algoは、
 所与の
-( `塗り計時~報$ %塗り計時~報 )
+( ［
+~NULL ／`塗り計時~報$
+］ %塗り計時~報 )
 に対し：
+◎
+To get the default paint timestamp for a paint timing info or null paintTimingInfo:
 </p>
 <ol>
 	<li>
-%時刻印 ~LET %塗り計時~報 の`実装定義な呈示~時刻$ptI
+~IF［
+%塗り計時~報 ~EQ ~NULL
+］
+⇒
+~RET 0
+◎
+If paintTimingInfo is null, return 0.
 </li>
+	<li>
+%時刻印 ~LET %塗り計時~報 の`実装定義な呈示~時刻$ptIに応じて
+◎
+↓</li>
 	<li>
 ~IF［
 %時刻印 ~NEQ ~NULL
 ］
 ⇒
 ~RET %時刻印
+◎
+If paintTimingInfo’s implementation-defined presentation time is non-null, return paintTimingInfo’s implementation-defined presentation time.
 </li>
 	<li>
 ~RET %塗り計時~報 の`描画~更新~終了~時刻$ptI
+◎
+Return paintTimingInfo’s rendering update end time.
 </li>
 </ol>
-◎
-To get the default paint timestamp for a paint timing info paintTimingInfo, return paintTimingInfo’s implementation-defined presentation time if it is non-null, otherwise paintTimingInfo’s rendering update end time.
 </div>
 
 		</section>
@@ -1365,9 +1511,9 @@ The entryType attribute’s getter must return "paint".
 	<li class="algo">
 `startTime$m 取得子~手続きは
 ⇒
-~RET 塗りが生じた時点を表す `DOMHighResTimeStamp$I 値
+~RET コレの `renderTime$m の値
 ◎
-The startTime attribute’s getter must return a DOMHighResTimeStamp of when the paint occurred.
+The startTime attribute’s getter must return the value of this’s renderTime.
 </li>
 	<li class="algo">
 `duration$m 取得子~手続きは
@@ -1451,21 +1597,21 @@ Note: The current language is vague since it does not point to specific algorith
 </p>
 
 <p>
-各`要素$ %要素 には、
-それに
+各`要素$は、
+次を有する
+⇒
 `結付けられた背景~画像~要請~群@
-がある
-— それは、
-`画像~要請$たちが成す`~list$【！配列】であり，初期~時は空とする。
+⇒
+`画像~要請$たちが成す`~list$
+— 初期~時は空とする。
 ◎
-Every Element has a list of associated background image requests which is initially an empty array.＼
+Every Element has a list of associated background image requests, initially empty.＼
 </p>
 
 <div class="algo">
-%要素 の~style用の処理~modelにより新たな画像~資源 %資源 が要求される
+要素 %要素 の~style用の処理~modelにより新たな画像~資源 %資源 が要求される
 （背景~画像として表示されることになる）
-に伴い、
-次を走らすとする
+に伴い，次を走らすとする
 ⇒
 %要素 に`結付けられた背景~画像~要請~群$に %資源 により作成された`画像~要請$を`付加する$
 ◎
@@ -1502,7 +1648,8 @@ div {
 <p>
 `処理待ち画像~記録@
 は、
-次に挙げる`~item$sctを伴う`構造体$である：
+`構造体$であり，
+次に挙げる`~item$sctを伴う：
 ◎
 A pending image record is a struct with the following items:
 </p>
@@ -1571,6 +1718,14 @@ Each Document has an images pending rendering, which is a list of pending image 
 — 初期~時は空とする。
 ◎
 Each Document has a set of elements with rendered text, which is an ordered set of Elements, initially empty.
+</li>
+	<li>
+`処理待ちな塗り計時された~entry群@
+⇒
+`PerformanceEntry$I ~objたちが成す`~list$
+— 初期~時は空とする。
+◎
+Each Document has a pending paint-timed entries, which is a list of PerformanceEntry objects, initially empty.
 </li>
 </ul>
 
@@ -1692,63 +1847,170 @@ Add record to root’s images pending rendering.
 		<section id="sec-reporting-paint-timing">
 <h3 title="Reporting paint timing">5.3. 塗り計時の報告-法</h3>
 
-			<section id="first-contentful-paint">
-<h4 title="First Contentful Paint">5.3.1. 最初の有内容な塗り</h4>
+			<section id="first-paint">
+<h4 title="First Paint">5.3.1. 最初の塗り</h4>
 
+<div class="algo">
 <p>
-次を満たす`文書$ %文書 は
-`最初の有内容な塗りを報告するべき@
-であるとされる
+`最初の塗りを報告するべきか否か@
+を知る~algoは、
+所与の
+( `文書$ %文書 )
+に対し
+⇒
+~RET ~IS［
+~AND↓
+］：
+◎
+To know whether Document document should report first paint, perform the following steps:
+</p>
+<ul>
+	<li>
+~UAは`最初の塗り$を刻むよう環境設定されている
+◎
+If the user agent is not configured to mark first paint, then return false.
+</li>
+	<li>
+`first-paint^l ~NIN %文書 の`以前に報告した塗り群$
+◎
+If document’s set of previously reported paints contains "first-paint", then return false.
+</li>
+	<li>
+%文書 は 1 個以上の`塗り可能$な`要素$を包含する
+◎
+If document contains at least one element that is paintable, then return true.
+◎
+Otherwise, return false.
+</li>
+</ul>
+
+<p class="note">注記：
+`最初の塗り$は、
+既定の背景~塗りを除外する一方で，
+既定でない背景~塗り
+— `opacity$p の`使用~値$が 0 でないもの —
+を含む。
+◎
+NOTE: First paint excludes the default background paint, but includes non-default background paint with used opacity greater than zero.
+</p>
+
+<p class="note">注記：
+`最初の塗り$は、
+`塗り可能$な~iframeを封入している~boxを含む。
+◎
+NOTE: First paint includes the enclosing box of a paintable iframe.
+</p>
+</div>
+
+			</section>
+			<section id="first-contentful-paint">
+<h4 title="First Contentful Paint">5.3.2. 最初の有内容な塗り</h4>
+
+<div class="algo">
+<p>
+`最初の有内容な塗りを報告するべきか否か@
+を知る~algoは、
+所与の
+( `文書$ %文書 )
+に対し
+⇒
+~RET ~IS［
+~AND↓
+］
+</p>
+
+<ul>
+	<li>
+`first-contentful-paint^l ~NIN %文書 の`以前に報告した塗り群$
+</li>
+	<li>
+%文書 は次を満たす`要素$を 1 個~以上は包含する
 ⇒
 ［
-`first-contentful-paint^l ~NIN %文書 の`以前に報告した塗り群$
+`塗り可能$である
 ］~AND［
-%文書 は`塗り可能$かつ`有内容$な`要素$を 1 個は包含する
+`有内容$である
 ］
+</li>
+</ul>
 ◎
 To know whether Document document should report first contentful paint, perform the following steps:
 • If document’s set of previously reported paints contains "first-contentful-paint", then return false.
 • If document contains at least one element that is both paintable and contentful, then return true.
 • Otherwise, return false.
-</p>
+</div>
 
 			</section>
 			<section id="mark-paint-timing">
-<h4 title="Mark paint timing">5.3.2. 塗り計時を刻む</h4>
+<h4 title="Mark paint timing">5.3.3. 塗り計時を刻む</h4>
 
 <div class="algo">
 <p>
-`塗り計時を刻む$ときは、
+~algoは、
 所与の
 ( `文書$ %文書 )
-に対し，次の手続きを遂行する：
+に対し：
 ◎
 When asked to mark paint timing given a Document document as input, perform the following steps:
 </p>
-
 <ol>
-	<li>
-~IF［
-%文書 が`属する閲覧~文脈$は`塗り計時に適格$でない
-］
-⇒
-~RET
-◎
-If the document’s browsing context is not paint-timing eligible, return.
-</li>
 	<li>
 %大域~obj ~LET %文書 に`関連な大域~obj$
 ◎
 ↓</li>
 	<li>
+<p>
+~IF［
+%文書 が`属する閲覧~文脈$は`塗り計時に適格$でない
+］：
+◎
+If document’s browsing context is not paint-timing eligible, then:
+</p>
+		<ol>
+			<li>
+`~event計時~fallback描画~時刻を記録する$( %文書, `現在の高分解能~時刻$( %大域~obj )
+◎
+Record event timing fallback render time given document and the current high resolution time given document’s relevant global object.
+</li>
+			<li>
+`~event計時~entryたちを排出する$( %文書, « » )
+◎
+Flush Event Timing entries given document and « ».
+</li>
+			<li>
+~RET
+◎
+Return.
+</li>
+		</ol>
+	</li>
+	<li>
+<p>
 %塗り計時~報 ~LET 新たな`塗り計時~報$
 — その
 ⇒＃
-`描画~更新~終了~時刻$ptI ~SET `現在の高分解能~時刻$( %大域~obj ),
-【`実装定義な呈示~時刻$ptI ~SET ~NULL】
+`描画~更新~終了~時刻$ptI ~SET `現在の高分解能~時刻$( %大域~obj )
 ◎
 Let paintTimingInfo be a new paint timing info, whose rendering update end time is the current high resolution time given document’s relevant global object.
-</li>
+</p>
+
+<p class="note">注記：
+前~段までは，塗り段階を成す開始の時刻印
+（`描画を更新する手続き$における［
+~script, ~style, ~layout
+］作業の終了）
+を捕捉する一方で、
+以降の段は， %文書 を塗った結果を観測する。
+`HTML$r は、
+現時点では，［
+`描画を更新する手続き$において，これらの段階を別個な塗り段に分離する
+］よう定義していない
+— `課題 #126＠https://github.com/w3c/paint-timing/issues/126$
+を見よ。
+◎
+NOTE: Steps 1–2 capture the timestamp at the start of the paint phase (the end of script, style, and layout work in update the rendering), whereas the following steps observe the results of painting document. The HTML Standard does not currently define a distinct paint step separating these phases in update the rendering; see issue #126.
+</p>
+	</li>
 	<li>
 %塗られた画像~群 ~LET 新たな`有順序~集合$
 ◎
@@ -1761,46 +2023,44 @@ Let paintedTextNodes be a new ordered set
 </li>
 	<li>
 <p>
-%文書【！doc】 の`描画~処理待ち画像~群$を成す
+%文書 の`描画~処理待ち画像~群$を成す
 ~EACH( %記録 )
 に対し：
 ◎
-For each record in doc’s images pending rendering list:
+For each record of document’s images pending rendering:
 </p>
 		<ol>
 			<li>
-<p>
 ~IF［
 %記録 の`要請$piRは`可用$である
 【 %記録 の`状態$ ~IN { `完全に可用$st, `部分的に可用$st } 】
 ］~AND［
-塗るために準備済みである
-］：
+塗られるに準備済みである【？】
+］
+⇒
+%塗られた画像~群 に %記録 を`付加する$set
 ◎
-If record’s request is available and ready to be painted, then run the following steps:
-</p>
-				<ol>
-					<li>
-%塗られた画像~群 に %記録 を付加する
-◎
-Append record to paintedImages.
+If record’s request is available and ready to be painted, then append record to paintedImages.
 </li>
-					<li>
-%文書 の`描画~処理待ち画像~群$から %記録 を除去する
-◎
-Remove record from doc’s images pending rendering list.
-</li>
-				</ol>
-			</li>
 		</ol>
 	</li>
+	<li>
+%塗られた画像~群 を成す
+~EACH( %記録 )
+に対し
+⇒
+%文書 の`描画~処理待ち画像~群$から %記録 を`除去する$
+◎
+For each record of paintedImages:
+• Remove record from document’s images pending rendering.
+</li>
 	<li>
 <p>
 %文書 の`子孫$たちを成す
 ~EACH( `要素$ %要素 )
-に対し：
+に対し【，`~tree順序$で？】：
 ◎
-For each Element element in doc’s descendants:
+For each Element element in document’s descendants:
 </p>
 		<ol>
 			<li>
@@ -1810,7 +2070,7 @@ For each Element element in doc’s descendants:
 ⇒
 ~CONTINUE
 ◎
-If element is contained in doc’s set of elements with rendered text, continue.
+If element is contained in document’s set of elements with rendered text, continue.
 </li>
 			<li>
 ~IF［
@@ -1824,7 +2084,7 @@ If element’s set of owned text nodes is empty, continue.
 			<li>
 %文書 の`描画された~textを伴う要素~群$に %要素 を`付加する$set
 ◎
-Append element to doc’s set of elements with rendered text.
+Append element to document’s set of elements with rendered text.
 </li>
 			<li>
 %塗られた~text~node群 に %要素 を`付加する$set
@@ -1833,11 +2093,6 @@ Append element to paintedTextNodes.
 </li>
 		</ol>
 	</li>
-	<li>
-%報告-済み塗り群 ~LET %文書 の`以前に報告した塗り群$
-◎
-Let reportedPaints be the document’s set of previously reported paints.
-</li>
 	<li>
 %~frame計時~報 ~LET %文書 の`現在の~frame計時~報$doc
 ◎
@@ -1848,60 +2103,36 @@ Let frameTimingInfo be document’s current frame timing info.
 ◎
 Set document’s current frame timing info to null.
 </li>
-	<li class="algo">
-<p>
-%塗り計時~群を書出す ~LET 次を遂行する手続き：
-◎
-Let flushPaintTimings be the following steps:
-</p>
-		<ol>
-			<li>
-<p>
+	<li>
 ~IF［
-`first-paint^l ~NIN %報告-済み塗り群
-］~AND［
-~UAは`最初の塗り$を刻むよう環境設定されている
+`最初の塗りを報告するべきか否か$( %文書 ) ~EQ ~T
 ］
 ⇒
-`塗り計時を報告する$( %文書, `first-paint^l, %塗り計時~報 )
+`塗り計時を報告する$( %文書, `first-paint^l )
 ◎
-If reportedPaints does not contain "first-paint", and the user agent is configured to mark first paint, then report paint timing given document, "first-paint", and paintTimingInfo.
-</p>
-
-<p class="note">注記：
-`最初の塗り$には、
-既定の背景~塗りは含まれないが，既定でない背景~塗りは含まれる。
-◎
-NOTE: First paint excludes the default background paint, but includes non-default background paint.
-</p>
-
-<p class="issue">
-これは、
-規範的な注記に転換されるベキである。
-◎
-This should be turned into a normative note.
-</p>
-			</li>
-			<li>
+If document should report first paint, then:
+• Report paint timing given document and "first-paint".
+</li>
+	<li>
 <p>
 ~IF［
-%文書 は`最初の有内容な塗りを報告するべき$である
+`最初の有内容な塗りを報告するべきか否か$( %文書 ) ~EQ ~T
 ］
 ⇒
-`塗り計時を報告する$( %文書, `first-contentful-paint^l, %塗り計時~報 )
+`塗り計時を報告する$( %文書, `first-contentful-paint^l )
 ◎
 If document should report first contentful paint, then:
-• Report paint timing given document, "first-contentful-paint", and paintTimingInfo.
+• Report paint timing given document and "first-contentful-paint".
 </p>
 
 <p class="note">注記：
 親~frameと子~iframeは、
-互いの塗り~eventに関知するべきでない。
+互いの塗り~eventを自覚しない。
 したがって，ある~frameが包含している~iframeは、
 ~frameに対し（`塗り可能$な~iframeを封入している~boxがあることに因り）`最初の塗り$は生じさせ得るが，
 `最初の有内容な塗り$を生じさせることはない。
 ◎
-NOTE: A parent frame should not be aware of the paint events from its child iframes, and vice versa. This means that a frame that contains just iframes will have first paint (due to the enclosing boxes of the paintable iframes) but no first contentful paint.
+NOTE: A parent frame is not aware of the paint events from its child iframes, and vice versa. This means that a frame that contains just iframes will have first paint (due to the enclosing boxes of the paintable iframes) but no first contentful paint.
 </p>
 
 <p class="note">注記：
@@ -1913,29 +2144,34 @@ NOTE: A parent frame should not be aware of the paint events from its child ifra
 `有内容$でない要素しか包含しない`文書$は、
 `最初の有内容な塗り$を決して刻まないであろう。
 ◎
-NOTE: A document is not guaranteed to mark "first-paint" or "first-contentful-paint". A completely blank document may never mark first paint, and a document containing only elements that are not contentful may never mark first contentful paint.
+NOTE: A document is not guaranteed to mark "first-paint" or "first-contentful-paint". A completely blank document might never mark first paint, and a document containing only elements that are not contentful might never mark first contentful paint.
 </p>
 
 <p class="note">注記：
-`最初の塗り$を刻むことは、
-任意選択である。
-塗り計時を実装している~UAは、
-少なくとも，`最初の有内容な塗り$を刻むベキである。
+`最初の塗り$を刻むかどうかは、
+~UAに委ねられる
+— 塗り計時を実装している~UAには、
+少なくとも，`最初の有内容な塗り$を刻むことが期待される。
 ◎
-NOTE: The marking of first paint is optional. User-agents implementing paint timing should at the very least mark first contentful paint.
+NOTE: Marking first paint is left to the user agent; user agents implementing paint timing are expected to at least mark first contentful paint.
 </p>
-			</li>
-			<li>
+	</li>
+	<li>
 `最~大な有内容な塗りを報告する$( %文書, %塗り計時~報, %塗られた画像~群, %塗られた~text~node群 )
 ◎
 Report largest contentful paint given document, paintTimingInfo, paintedImages and paintedTextNodes.
 </li>
-			<li>
-`要素の計時を報告する$( %文書, %塗り計時~報, %塗られた画像~群, %塗られた~text~node群 )
+	<li>
+`要素~計時を報告する$( %文書, %塗り計時~報, %塗られた画像~群, %塗られた~text~node群 )
 ◎
 Report element timing given document, paintTimingInfo, paintedImages and paintedTextNodes.
 </li>
-			<li>
+	<li>
+`~event計時を報告する$( %文書 )
+◎
+Report event timing given document.
+</li>
+	<li>
 ~IF［
 %~frame計時~報 ~NEQ ~NULL
 ］
@@ -1944,19 +2180,68 @@ Report element timing given document, paintTimingInfo, paintedImages and painted
 ◎
 If frameTimingInfo is not null, then queue a long animation frame entry given document, frameTimingInfo, and paintTimingInfo.
 </li>
-		</ol>
-	</li>
 	<li>
-~IF［
-~UAは`実装定義な呈示~時刻$ptIを~supportしない
-］
-⇒＃
-%塗り計時~群を書出す()；
-~RET
+%処理待ち~entry群 ~LET %文書 の`処理待ちな塗り計時された~entry群$を`~cloneする$
 ◎
-If the user-agent does not support implementation-defined presentation times, call flushPaintTimings and return.
+Let pendingEntries be a clone of document’s pending paint-timed entries.
 </li>
 	<li>
+%文書 の`処理待ちな塗り計時された~entry群$を`空にする$
+◎
+Empty document’s pending paint-timed entries.
+</li>
+	<li>
+<p>
+%処理待ち~entry群 を成す
+~EACH( %~entry )
+に対し
+⇒
+%~entry の`塗り計時~報$ptM ~SET %塗り計時~報
+◎
+For each entry of pendingEntries:
+• Set entry’s paint timing info to paintTimingInfo.
+</p>
+
+<p class="note">注記：
+塗り時点にて［
+報告している手続きを同期的に走らす
+］ことは、［
+~DOM状態（要素の属性など）を それが変異する前に~snapshotすること
+］を各~entryに許容するとともに，
+各~entryの作成~時点における`~navi~ID$pTを保全する
+（例えば，
+`EVENT-TIMING$r 用の~entryたちに対する塗り前の `navigationId$m ）。
+ある遷移が塗りの間に`現在の~navi~ID$を増分する場合、
+新たな~navi用に下流の~entryたちが作成される前にそれを行う必要がある。
+それらの~entryは、
+`塗り計時たちを排出する$までは，~scriptには公開されない。
+◎
+NOTE: Running the reporting steps synchronously at paint time allows entries to snapshot DOM state (such as element attributes) before it mutates and preserves each entry’s creation-time navigation id (for example, pre-paint navigationId on [EVENT-TIMING] entries). Any transition that increments current navigation id during paint needs to do so before downstream entries for the new navigation are created. Entries are not exposed to script until flush paint timings runs.
+</p>
+	</li>
+	<li>
+<p>
+~IF［
+~UAは`実装定義な呈示~時刻$ptIを~supportしない
+］：
+</p>
+		<ol>
+			<li>
+`塗り計時たちを排出する$( %文書, %塗り計時~報, %処理待ち~entry群, ~NULL )
+</li>
+			<li>
+~RET
+</li>
+		</ol>
+◎
+If the user agent does not support implementation-defined presentation times, flush paint timings given document, paintTimingInfo, pendingEntries, and null, and return.
+</li>
+	<li>
+%~window ~LET %大域~obj
+◎
+Let window be document’s relevant global object.
+</li>
+	<li class="algo">
 <p>
 この段は`並列的$に走らす：
 ◎
@@ -1964,18 +2249,48 @@ Run the following steps In parallel:
 </p>
 		<ol>
 			<li>
+<p>
 実装定義な時刻
-— 現在の~frameが利用者へ呈示されるとき —
-まで待機する
-◎
-Wait until an implementation-defined time when the current frame has been presented to the user.
+— 次に挙げるいずれかが生じる時点 —
+まで待機する：
+</p>
+		<ul>
+			<li>
+現在の~animation~frameが利用者へ呈示された
 </li>
 			<li>
-%呈示~時刻 ~LET `現在の高分解能~時刻$( %大域~obj )
-◎
-Set paintTimingInfo’s implementation-defined presentation time to the current high resolution time given document’s relevant global object.
+呈示が中止された
 </li>
 			<li>
+それは測定し得ないことが判明した
+（例えば，［
+%文書 が隠された／~frameの呈示に失敗した
+］ため)
+</li>
+		</ul>
+◎
+Wait until an implementation-defined time when the current animation frame has been presented to the user, or until presentation is aborted or cannot be measured (for example, because document becomes hidden or frame presentation fails).
+</li>
+			<li>
+%呈示~時刻 ~LET ~NULL
+◎
+Let presentationTime be null.
+</li>
+			<li>
+<p>
+~IF［
+現在の~animation~frameは利用者に呈示された
+］：
+◎
+If the current animation frame was presented to the user:
+</p>
+				<ol>
+					<li>
+%呈示~時刻 ~SET `現在の高分解能~時刻$( %~window )
+◎
+Set presentationTime to the current high resolution time given window.
+</li>
+					<li>
 <p>
 ~IF［
 %文書 の`非同一-生成元~能力は隔離されるか？$enV ~EQ ~F
@@ -1983,8 +2298,8 @@ Set paintTimingInfo’s implementation-defined presentation time to the current 
 ◎
 If document’s cross-origin isolated capability is false, then:
 </p>
-				<ol>
-					<li>
+						<ol>
+							<li>
 <p>
 %呈示~時刻 ~SET %呈示~時刻 を次のように粗化した結果
 ⇒
@@ -2002,71 +2317,290 @@ If document’s cross-origin isolated capability is false, then:
 ］の整数倍なのか明瞭でない。
 】</p>
 ◎
-Coarsen paintTimingInfo’s implementation-defined presentation time to the next multiple of 4 milliseconds, or coarser.
+Coarsen presentationTime to the next multiple of 4 milliseconds, or coarser.
 </li>
-					<li>
-`現在の高分解能~時刻$( %大域~obj ) が %呈示~時刻 になるまで待機する
+							<li>
+`現在の高分解能~時刻$( %~window ) が %呈示~時刻 になるまで待機する
 ◎
-Wait until the current high resolution time is paintTimingInfo’s implementation-defined presentation time.
+Wait until the current high resolution time is presentationTime.
 </li>
+						</ol>
+					</li>
 				</ol>
 			</li>
 			<li>
-%塗り計時~報 の`実装定義な呈示~時刻$ptI ~SET %呈示~時刻
+<p>
+`大域~taskを~queueする$( `処理能~時列線~task~source$, %~window, 次の手続き )
 ◎
-↑</li>
-			<li>
-`大域~taskを~queueする$( `処理能~時列線~task~source$, %大域~obj, %塗り計時~群を書出す )
+Queue a global task on the performance timeline task source given window to＼
+</p>
+
+<div class="algo">
+手続きは
+⇒
+`塗り計時たちを排出する$( %文書, %塗り計時~報, %処理待ち~entry群, %呈示~時刻 )
 ◎
-Queue a global task on the performance timeline task source given document’s relevant global object to run flushPaintTimings.
-</li>
+flush paint timings given document, paintTimingInfo, pendingEntries, and presentationTime.
+</div>
+			</li>
 		</ol>
+<p class="note">注記：
+呈示が中止されたか測定し得ないときは，
+%塗り計時~報 の`実装定義な呈示~時刻$ptIは ~NULL であり続けるので、
+`presentationTime$m は ~NULL になり，
+`renderTime$m は `paintTime$m に~fall-backする。
+呈示~feedbackを非同期的に解決している実装には、
+~animation~frameたちを順序どおりに排出することが期待される
+— ある~frameの呈示が［
+より以前の~frameが，まだ処理待ちにある間
+］に中止されたときも含めて。
+◎
+NOTE: When presentation is aborted or cannot be measured, paintTimingInfo’s implementation-defined presentation time remains null, so presentationTime is null and renderTime falls back to paintTime. Implementations resolving presentation feedback asynchronously are expected to flush animation frames in order, including when a frame’s presentation is aborted while an earlier frame is still pending.
+</p>
 	</li>
 </ol>
 </div>
 
 			</section>
-			<section id="report-paint-timing">
-<h4 title="Report paint timing">5.3.3. 塗り計時を報告する</h4>
+			<section id="flush-paint-timings">
+<h4 title="Flush paint timings">5.3.4. 塗り計時たちを排出する</h4>
 
 <div class="algo">
 <p>
-`塗り計時を報告する$ときは、
+~algoは、
 所与の
-( %文書, %塗り種別, `塗り計時~報$ %塗り計時~報 )
-に対し，次の手続きを遂行する：
+⇒＃
+`文書$ %文書,
+`塗り計時~報$ %塗り計時~報,
+`PerformanceEntry$I ~objたちが成す`~list$ %処理待ち~entry群,
+［ ~NULL ／`DOMHighResTimeStamp$I ］ %呈示~時刻
+◎終
+に対し：
 ◎
-To report paint timing given document, paintType, and a paint timing info paintTimingInfo as arguments, perform the following steps: 
+To flush paint timings given a Document document, a paint timing info paintTimingInfo, a list of PerformanceEntry objects pendingEntries, and a DOMHighResTimeStamp or null presentationTime:
+</p>
+<ol>
+	<li>
+%塗り計時~報 の`実装定義な呈示~時刻$ptI ~SET %呈示~時刻
+◎
+Set paintTimingInfo’s implementation-defined presentation time to presentationTime.
+</li>
+	<li>
+%容器~entry群 ~LET 新たな`~list$
+◎
+↓</li>
+	<li>
+%~event~entry群 ~LET 新たな`~list$
+◎
+↓</li>
+	<li>
+%長い~animation~frame~entry群 ~LET 新たな`~list$
+◎
+Let containerEntries, eventEntries, and longAnimationFrameEntries be new lists.
+</li>
+	<li>
+<p>
+%処理待ち~entry群 を成す
+~EACH( %~entry )
+に対し：
+◎
+For each entry of pendingEntries:
+</p>
+		<ol>
+			<li>
+%~entry群 ~LET %~entry の `entryType$m に応じて
+⇒＃
+`container^l ならば %容器~entry群 ／
+`event^l ならば %~event~entry群 ／
+`long-animation-frame^l ならば %長い~animation~frame~entry群 ／
+~ELSE_ ε
+◎
+Switch on entry’s entryType:
+◎
+•  "container"
+••  Append entry to containerEntries.
+•  "event"
+••  Append entry to eventEntries.
+•  "long-animation-frame"
+••  Append entry to longAnimationFrameEntries.
+</li>
+			<li>
+~IF［
+%~entry群 ~NEQ ε
+］
+⇒
+%~entry群 に %~entry を`付加する$
+◎
+↑</li>
+			<li>
+<p>
+~ELSE
+⇒
+`処理能~entryを~queueする$( %~entry )
+◎
+•  Otherwise
+••  Queue entry.
+</p>
+
+<div class="note">
+<p>注記：
+この段は、
+次に挙げるいずれかに該当する~entryを取扱う：
+</p>
+				<ul>
+					<li>
+~customな排出する挙動を伴わないもの
+— `paint^l, `largest-contentful-paint^l, `element^l など
+</li>
+					<li>
+標準な~queue法しか必要ない他の仕様からの~entry
+</li>
+				</ul>
+◎
+NOTE: The default case handles entries without custom flush behavior, such as "paint", "largest-contentful-paint", "element", and entries from other specifications that only need standard queueing.
+</div>
+			</li>
+		</ol>
+	</li>
+	<li>
+~IF［
+%容器~entry群 は`空$でない
+］
+⇒
+`容器~計時~entryたちを排出する$( %文書, %容器~entry群 )
+◎
+If containerEntries is not empty, then flush container timing entries given document and containerEntries.
+</li>
+	<li>
+~IF［
+%~event~entry群 は`空$でない
+］
+⇒
+`~event計時~entryたちを排出する$( %文書, %~event~entry群 )
+◎
+If eventEntries is not empty, then flush Event Timing entries given document and eventEntries.
+</li>
+	<li>
+~IF［
+%長い~animation~frame~entry群 は`空$でない
+］
+⇒
+`長い~animation~frame~entryたちを排出する$( %文書, %長い~animation~frame~entry群 )
+◎
+If longAnimationFrameEntries is not empty, then flush long animation frame entries given document and longAnimationFrameEntries.
+</li>
+</ol>
+</div>
+
+			</section>
+			<section id="queue-a-paint-timed-performanceentry">
+<h4 title="Queue a paint-timed PerformanceEntry">5.3.5. 塗り計時された処理能~entryを~queueする</h4>
+
+<div class="algo">
+<p>
+~algoは、
+所与の
+( `PerformanceEntry$I %~entry )
+に対し：
+◎
+To queue a paint-timed PerformanceEntry given a PerformanceEntry entry:
+</p>
+<ol>
+	<li>
+%大域~obj ~LET %~entry に`関連な大域~obj$
+◎
+Let global be entry’s relevant global object.
+</li>
+	<li>
+~Assert：
+%大域~obj は `Window$I ~objである。
+◎
+Assert: global is a Window object.
+</li>
+	<li>
+%文書 ~LET %大域~obj に`結付けられた文書$
+◎
+Let document be global’s associated document.
+</li>
+	<li>
+%文書 の`処理待ちな塗り計時された~entry群$に %~entry を`付加する$
+◎
+Append entry to document’s pending paint-timed entries.
+</li>
+</ol>
+
+<div class="note">
+<p>注記：
+この~algoは、［
+呈示~feedbackが到着した後に
+（あるいは、
+~UAが呈示~時刻【`実装定義な呈示~時刻$ptI】を~supportしない場合は即時に），
+`塗り計時たちを排出する$
+］まで，［
+%~entry の`塗り計時~報$ptM（その`実装定義な呈示~時刻$ptIを含む）が拡充されたなら，
+%~entry を~queueすること
+］を先送りする。
+この~algoを~callしている仕様には、
+次に従うことが期待される：
+</p>
+<ul>
+	<li>
+呈示に依存する取得子~手続き
+（ `startTime$m や `duration$m など）
+を %~entry の`塗り計時~報$ptMの用語で定義する。
+</li>
+	<li>
+~queue済みでない入子な `PerformanceEntry$I ~objに対し，必要なら［
+`塗り計時~報$ptM, `~navi~ID$pT
+］を手動で複製する。
+</li>
+</ul>
+<p>
+塗り計時されない~entry
+（描画でない`長い~animation~frame$, ~fallback計時された~event, など）
+は、
+この~algoを~callしない。
+</p>
+◎
+NOTE: This defers queuing entry until flush paint timings runs after presentation feedback arrives (or immediately if the user agent does not support presentation times), once entry’s paint timing info (including its implementation-defined presentation time) has been populated. Specifications calling this algorithm are expected to define presentation-dependent getters (such as startTime or duration) in terms of entry’s paint timing info, and copy paint timing info and navigation id manually to any unqueued nested PerformanceEntry objects if needed. Non-painted entries (such as non-rendering long animation frames or fallback-timed events) do not call this algorithm.
+</div>
+</div>
+
+			</section>
+			<section id="report-paint-timing">
+<h4 title="Report paint timing">5.3.6. 塗り計時を報告する</h4>
+
+<div class="algo">
+<p>
+~algoは、
+所与の
+( %文書, %塗り種別 )
+に対し：
+◎
+To report paint timing given document and paintType as arguments, perform the following steps: 
 </p>
 <ol>
 	<li>
 %新たな~entry ~LET `新たな~obj$( `PerformancePaintTiming$I, %文書 に`関連な~realm$ )
 ◎
-Create a new PerformancePaintTiming object newEntry with document’s relevant realm and＼
+Create a new PerformancePaintTiming object newEntry with document’s relevant realm＼
 </li>
 	<li>
-%新たな~entryの
+%新たな~entry の
 ⇒＃
 `name$m 属性 ~SET %塗り種別,
 `entryType$m 属性 ~SET `paint^l,
-`startTime$m 属性 ~SET `既定の塗り時刻印$( %塗り計時~報 ),
 `duration$m 属性 ~SET 0
 ◎
 and set its attributes as follows:
 • Set newEntry’s name attribute to paintType.
 • Set newEntry’s entryType attribute to "paint".
-• Set newEntry’s startTime attribute to the default paint timestamp given paintTimingInfo.
 • Set newEntry’s duration attribute to 0.
 </li>
 	<li>
-%新たな~entry の`塗り計時~報$ptM ~SET %塗り計時~報
+`塗り計時された処理能~entryを~queueする$( %新たな~entry )
 ◎
-Set newEntry’s paint timing info to paintTimingInfo.
-</li>
-	<li>
-`処理能~entryを~queueする$( %新たな~entry )【！余計：in document’s relevant realm】
-◎
-Queue newEntry in document’s relevant realm.
+Queue a paint-timed PerformanceEntry given newEntry.
 </li>
 	<li>
 %文書 の`以前に報告した塗り群$に %塗り種別 を`付加する$
@@ -2082,27 +2616,28 @@ Append paintType to document’s set of previously reported paints.
 <h3 title="Common algorithms">5.4. 共通な~algo</h3>
 
 			<section id="exposed-for-paint-timing">
-<h4 data-dfn-type="dfn" data-export="" title="Exposed for paint timing">5.4.1. 塗り計時~用に公開されているか</h4>
+<h4 title="Exposed for paint timing">5.4.1. 塗り計時~用に公開されるか否か</h4>
 
 <div class="algo">
 <p>
+を決定する~algoは、
 所与の
-( `要素$ %要素, `文書$ %文書 ~DF %要素 に`関連な設定群~obj$に`関連な大域~obj$に`結付けられた文書$ )
-に対し，
-%要素 は %文書 において
-`塗り計時~用に公開されて@
-いるとは、
-~AND↓ が満たされることをいう：
+( `~node$ %~node, `文書$ %文書 ~DF %~node 【！に`関連な設定群~obj$】に`関連な大域~obj$に`結付けられた文書$ )
+に対し
+⇒
+~RET ~IS［
+~AND↓
+］
 ◎
-To determine whether an Element element is exposed for paint timing, given a Document or null document, perform the following steps:
+To determine whether a Node node is exposed for paint timing, given a Document or null document, perform the following steps:
 </p>
 <ul>
 	<li>
-%要素 は`接続されて$いる
+%~node は`接続されて$いる
 ◎
-If element is not connected, return false.
+If node is not connected, return false.
 ◎
-↑↑ If document is null, let document be element’s relevant settings object’s relevant global object’s associated document.
+↑↑ If document is null, let document be node’s relevant settings object’s relevant global object’s associated document.
 </li>
 	<li>
 %文書 は`全部的に作動中$である
@@ -2110,9 +2645,9 @@ If element is not connected, return false.
 If document is not fully active, return false.
 </li>
 	<li>
-%要素 の`根$ ~EQ %文書
+%~node の`根$ ~EQ %文書
 ◎
-If element’s root is not equal to document, return false.
+If node’s root is not equal to document, return false.
 ◎
 ↑↑ Return true.
 </li>
@@ -2120,6 +2655,244 @@ If element’s root is not equal to document, return false.
 </div>
 
 			</section>
+		</section>
+	</section>
+	<section id="sec-security">
+<h2 title="Security &amp; privacy considerations">6. ~security／~privacyの考慮点</h2>
+
+<p>
+この仕様は、
+次を定義する：
+◎
+This specification defines＼
+</p>
+<ul>
+	<li>
+［
+`PerformancePaintTiming$I, `PaintTimingMixin$I
+］を介して公開される［
+塗り, 呈示
+］時刻印
+◎
+paint and presentation timestamps exposed via PerformancePaintTiming and PaintTimingMixin,＼
+</li>
+	<li>
+次に挙げる仕様などにより利用され，共有される［
+画像, ~text
+］塗り追跡~用の~primitive
+⇒＃
+`ELEMENT-TIMING$r,
+`LARGEST-CONTENTFUL-PAINT$r,
+`EVENT-TIMING$r,
+`LONG-ANIMATION-FRAMES$r
+◎
+as well as shared image and text paint-tracking primitives used by specifications such as [ELEMENT-TIMING], [LARGEST-CONTENTFUL-PAINT], [EVENT-TIMING], and [LONG-ANIMATION-FRAMES].
+</li>
+</ul>
+
+		<section id="sec-security-coarsening">
+<h3 title="Cross-origin resource timing and timestamp coarsening">6.1. 非同一-生成元な資源の計時と時刻印の粗化</h3>
+
+<p>
+個々の［
+~frameや要素
+］用に［
+塗り時刻印や呈示~時刻印
+］を
+— `最初の有内容な塗り$を介して直に, 
+あるいは下流の~APIのうち `PaintTimingMixin$I を公開する【`内包-$する】ものを通して —
+公開することは、
+非同一-生成元な画像を［
+復号する／描画する
+］時刻の相違を露呈するものになり得る。
+◎
+Exposing paint and presentation timestamps—both directly via first contentful paint and through downstream APIs that expose PaintTimingMixin for individual frames or elements—can potentially reveal differences in cross-origin image decoding or rendering time.
+</p>
+
+<p>
+ここでは、
+資源ごとの検査
+— `Timing-Allow-Origin$h など —
+は，
+効果的な軽減にならない。
+すべての［
+同一-生成元, 非同一-生成元
+］な資源は、
+同じ描画~更新において塗られ，同じ`塗り計時~報$を共有するので。
+したがって，攻撃者は、［
+共に塗られた同一-生成元な要素
+］を介して, あるいは［
+非同一-生成元な画像を包含している~frame内の`最初の有内容な塗り$を観測する
+］ことにより，同じ~frame時刻印を得することもできる。
+◎
+Per-resource checks such as `Timing-Allow-Origin` are not an effective mitigation here, because all same-origin and cross-origin resources painted in the same rendering update share the same paint timing info. An attacker could therefore obtain the same frame timestamps via a co-painted same-origin element or by observing first contentful paint in a frame containing a cross-origin image.
+</p>
+
+<p>
+代わりに，`塗り計時を刻む$は、［
+時刻印の粗化, および
+当の文書の`非同一-生成元~能力は隔離されるか？$enV
+］に依拠する：
+◎
+Instead, mark paint timing relies on timestamp coarsening and the document’s cross-origin isolated capability:
+</p>
+<ul>
+	<li>
+`paintTime$m （`描画~更新~終了~時刻$ptI）は、
+`現在の高分解能~時刻$を利用して捕捉され，
+`HR-TIME$r に則って粗化される。
+それは，~main~threadの`描画を更新する手続き$の終了を反映するが、
+すでに次に挙げるものを介して仔細に観測-可能である
+⇒＃
+`ResizeObserver$I,
+`IntersectionObserver$I,
+`requestAnimationFrame$m,
+描画-後の~task（ `MessageChannel$I や~timerなど）。
+◎
+paintTime (rendering update end time) is captured using current high resolution time and coarsened according to [HR-TIME]. It reflects the end of update the rendering on the main thread, which is already closely observable via ResizeObserver, IntersectionObserver, requestAnimationFrame(), and post-render tasks (such as MessageChannel or timers).
+</li>
+	<li>
+<p>
+`presentationTime$m （ `実装定義な呈示~時刻$ptI）は：
+</p>
+		<ul>
+			<li>
+~supportされるときは，`塗り計時を刻む$ときに粗化される
+— 当の文書の`非同一-生成元~能力は隔離されるか？$enV ~EQ ~F のときは，
+~milli秒数で 4 の整数倍か それより粗くなるよう。
+</li>
+			<li>
+この追加的な粗化が適用されるときは、
+`塗り計時を刻む$は，［
+`現在の高分解能~時刻$が その粗化された時刻印に達する
+］まで［
+当の`処理待ちな塗り計時された~entry群$を排出する~taskを~queueすること
+］も遅延する。
+これは、
+~scriptが［
+`PerformanceObserver$I ~callbackがいつ走るかを観測すること
+］により［
+より高分解能な計時を回復すること
+］を防止する。
+</li>
+		</ul>
+◎
+When supported, presentationTime (implementation-defined presentation time) is additionally coarsened in mark paint timing to the next multiple of 4 milliseconds (or coarser) whenever the document’s cross-origin isolated capability is false.
+◎
+When this additional coarsening applies, mark paint timing also delays queuing the task that flushes pending paint-timed entries until current high resolution time reaches that coarsened timestamp. This prevents scripts from recovering higher-resolution presentation timing by observing when PerformanceObserver callbacks run.
+</li>
+	<li>
+`renderTime$m は、［
+`presentationTime$m が ~NULL でないときは，それを返す／
+他の場合は `paintTime$m
+（あるいは，描画~更新が生じなかった場合は 0 ）
+に~fall-backする
+］ので、
+それが公開する計時~情報は，
+これら 2 つの時刻印の他に無い。
+◎
+renderTime returns presentationTime when non-null and falls back to paintTime otherwise (or 0 if no rendering update occurred), so it exposes no additional timing information beyond those two timestamps.
+</li>
+</ul>
+
+<p>
+非同一-生成元~隔離された文書
+【その`非同一-生成元~能力は隔離されるか？$enV ~EQ ~T 】
+は、
+当の文書~境界にて非同一-生成元な資源の隔離を~opt-inする
+（認可されない非同一-生成元な資源が~opt-inを伴わずに読込まれることを防止するよう）
+— したがって，追加的な［
+4 ~milli秒の倍数に粗化すること／送達を遅延すること
+］を要求しない。
+◎
+Documents that are cross-origin isolated opt into cross-origin resource isolation at the document boundary (preventing unapproved cross-origin resources from being loaded without opt-in) and therefore do not require the additional 4 millisecond coarsening or delivery delay.
+</p>
+
+		</section>
+		<section id="sec-security-platform">
+<h3 title="Platform and display timing">6.2. ~platformと表示の計時</h3>
+
+<p>
+`presentationTime$m は、［
+ある~frameが当の~platformや~OSにより いつ呈示されたか
+］を（ `VSync^en と類似に）近似する
+— それは、
+~platformの特性
+（ `display refresh rate^en や `compositor cadence^en など）
+を反映し得る。
+類似な `frame-cadence^en 計時は、
+`requestAnimationFrame$m ~callbackを介してすでに公開-済みである。
+［
+`presentationTime$m および追加的な粗化
+］を成す［
+非同一-生成元~隔離されないときの任意選択な資質
+【 `非同一-生成元~能力は隔離されるか？$enV ~EQ ~F のときに任意選択で 4 ~milli秒の倍数よりも粗化すること】
+］は、
+指紋収集~表口を更に制限する。
+◎
+presentationTime approximates when a frame is presented by the platform or operating system (similar to VSync), which can reflect platform characteristics such as display refresh rate or compositor cadence. Similar frame-cadence timing is already exposed via requestAnimationFrame() callbacks. The optional nature of presentationTime and its additional coarsening when not cross-origin isolated further limit the fingerprinting surface.
+</p>
+
+		</section>
+		<section id="sec-security-load-time">
+<h3 title="Image load timing">6.3. 画像~読込nの計時</h3>
+
+<p>
+`読込ngを完遂した画像を処理する$~algoは、
+画像が`完全に可用$stになったとき，
+`現在の高分解能~時刻$
+（`HR-TIME$r に則って粗化される）
+を利用して，
+各`処理待ち画像~記録$の`読込n時刻$piRを記録する。
+下流の~APIは，この値を非同一-生成元な画像~用にも公開するが、
+すでに［
+`RESOURCE-TIMING$r （ `responseEnd$m を介して）／
+画像に対する `load^et ~event~handler
+］は，画像の読込ngが完遂したとき密接に関係する近似を公開する。
+`読込n時刻$piRが記録される正確な~momentは、
+実施においては `responseEnd$m, および［
+非同期的な `load^et ~handlerがいつ走るか
+（例えば、
+~UAが `load^et ~eventを配送するに先立って描画を優先するとき／
+すでに読込まれた画像が後で当の文書の中へ挿入されるとき）
+］どちらからも相違し得るが、
+それは すでに観測-可能なものの範疇に入るので，
+新たな非同一-生成元な計時~攻撃を導入するものとは見なされない。
+◎
+Process an image that finished loading records each pending image record’s loadTime using current high resolution time (coarsened according to [HR-TIME]) when an image becomes completely available. Although downstream APIs expose this value for cross-origin images, [RESOURCE-TIMING] (via responseEnd) and image `load` event handlers already expose closely related approximations of when an image finishes loading. While the exact moment loadTime is recorded can differ in practice from both responseEnd and when an asynchronous `load` handler runs (for example, when a user agent prioritizes rendering ahead of dispatching `load`, or when an already-loaded image is later inserted into the document), it falls within the same already-observable window and is not considered to introduce new cross-origin timing attacks.
+</p>
+
+		</section>
+		<section id="sec-security-isolation">
+<h3 title="Cross-frame and DOM boundary isolation">6.4. 非同一-~frameと~DOM境界 の隔離</h3>
+
+<p>
+塗り計時~entryたちの視野は、
+各自の自前の`文書$に限られ，
+親~frame, その子~iframeは互いの塗り計時~eventを観測しない。
+加えて，
+`塗り計時に適格$か否かの検査は、
+`入子な閲覧~文脈$（非同一-生成元な~iframeなど）用の塗り計時を不能化することを~UAに許容する
+— そのような所で塗り計時を公開すると、
+描画についての情報が先祖~frameに露呈され得る。
+◎
+Paint timing entries are scoped to their own Document: a parent frame does not observe paint timing events from its child iframes, and vice versa. In addition, the paint-timing eligible check allows user agents to disable paint timing for nested browsing contexts (such as cross-origin iframes) where exposing paint timing could reveal information about an ancestor frame’s rendering.
+</p>
+
+<p>
+`塗り計時~用に公開されるか否か$は、
+下流の塗り計時された~entryにより公開される要素は［
+`接続されて$いて，その`根$は［
+`文書$であり，`全部的に作動中$である
+］こと
+］を確保する。
+それは、［
+`接続されて$いない要素や`~shadow~tree$の内側にある要素
+］【に関する塗り計時】の公開を防止する。
+◎
+Finally, exposed for paint timing ensures that elements exposed by downstream paint-timed entries are connected, belong to a fully active Document, and have that Document as their root, preventing exposure of disconnected elements or elements inside a shadow tree.
+</p>
+
 		</section>
 	</section>
 	<section id="acknowledgements">
