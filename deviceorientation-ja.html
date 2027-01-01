@@ -187,8 +187,8 @@ return text;
 ●●options
 
 spec_title:Device Orientation and Motion
-spec_date:2026-10-26
-trans_update:2024-05-15
+spec_date:2026-12-31
+trans_update:2027-01-02
 source_checked:231205
 spec_status:ED
 original_url:https://w3c.github.io/deviceorientation/
@@ -250,8 +250,8 @@ double:~WEBIDL#idl-double
 DOMString:~WEBIDL#idl-DOMString
 Promise:~WEBIDL#idl-promise
 
+E.InvalidStateError:~WEBIDL#invalidstateerror
 E.NotAllowedError:~WEBIDL#notallowederror
-	例外／DOMException:~WEBIDL#idl-DOMException
 
 I.DeviceMotionEvent:#devicemotionevent
 I.DeviceMotionEventAcceleration:#devicemotioneventacceleration
@@ -414,6 +414,7 @@ map.値:~INFRA#map-value
 新たな~promise:~WEBIDLjs#a-new-promise
 ~promiseを解決する:~WEBIDLjs#resolve
 ~promiseを却下する:~WEBIDLjs#reject
+却下される~promise:~WEBIDLjs#a-promise-rejected-with
 
 ~eventを発火する:~DOM4#concept-event-fire
 ~target:~DOM4#event-target
@@ -435,6 +436,7 @@ nav.~top-level辿可能:~HTMLds#nav-top
 nav.作動中な~window:~HTMLds#nav-window
 子~navigable:~HTMLds#child-navigable
 nav.作動中な文書:~HTMLds#nav-document
+全部的に作動中:~HTMLds#fully-active
 
 ~event~handler~event型:~WAPI#event-handler-event-type
 ~event~handler~IDL属性:~WAPI#event-handler-idl-attributes
@@ -447,7 +449,6 @@ nav.作動中な文書:~HTMLds#nav-document
 関連な~realm:~WAPI#concept-relevant-realm
 関連な設定群~obj:~WAPI#relevant-settings-object
 enV.~secureな文脈:~WAPI#secure-context
-関連な大域~obj:~WAPI#concept-relevant-global
 gL.~realm:~WAPI#concept-global-object-realm
 
 既定の強力な特能:~PERMISSIONS#dfn-default-powerful-feature
@@ -664,7 +665,8 @@ virtual:
 	%~platform重力を伴う加速度:platformAccelerationIncludingGravity
 	%~platform回転~率:platformRotationRate
 	%~parameter群:parameters
-	%一過な作動化が有るか:hasTransientActivation
+	%一過な作動化が有ったか:hadTransientActivation
+	-:reading
 
 	●UI
 人々:people:~
@@ -897,8 +899,6 @@ cos(%γ) sin(%α) + cos(%α) sin(%β) sin(%γ), cos(%α) cos(%β), sin(%α) sin(
 
 [ACCELEROMETER]
     Anssi Kostiainen. ＜Accelerometer＞. URL: https://w3c.github.io/accelerometer/
-[CSS-BREAK-4]
-    Rossen Atanassov; Elika Etemad. ＜CSS Fragmentation Module Level 4＞. URL: https://drafts.csswg.org/css-break-4/
 [DOM]
     Anne van Kesteren. ＜DOM Standard＞. Living Standard. URL: https://dom.spec.whatwg.org/
 [ECMASCRIPT]
@@ -1306,7 +1306,7 @@ A device in free-fall, with the screen horizontal and upmost, has an acceleratio
 
 <div class="example">
 <p>
-~deviceは［
+ある~deviceが［
 半径 %r の~~円周を，右周りに速度 %v で~~運行している乗物
 ］に搭載されていて、
 その~screenは［
@@ -1314,27 +1314,25 @@ A device in free-fall, with the screen horizontal and upmost, has an acceleratio
 上端は真上を指していて,
 乗物の後部に対面している
 ］とする。
-~deviceは［
+当の~deviceは、［
 `acceleration^m, `accelerationIncludingGravity^m
-］どちらに対しても，正な~x成分［
-%x ~EQ %v ~pow2 ~DIV %r
-］を記録し、
-`rotationRate.gamma^m に負な値［
-%γ ~EQ − ( %v ~DIV %r ) ~MUL ( 180 ~DIV π )
-］を記録する：
+］どちらに対しても正な~x成分
+( %v ~pow2 ~DIV %r )
+を記録することに加え，
+`rotationRate.gamma^m に対しては負な値
+( − ( %v ~DIV %r ) ~MUL ( 180 ~DIV π ) )
+を記録する：
 ◎
 A device is mounted in a vehicle, with the screen in a vertical plane, the top uppermost and facing the rear of the vehicle. The vehicle is travelling at speed v around a right-hand bend of radius r. The device records a positive x component for both acceleration and accelerationIncludingGravity. The device also records a negative value for rotationRate.gamma:
 </p>
 
 <pre class="lang-js">
 {
-  acceleration: {x: %x, y: 0, z: 0},
-  accelerationIncludingGravity: {x: %x, y: 9.8, z: 0},
-  rotationRate: {alpha: 0, beta: 0, gamma: %γ}
+  acceleration: {x: %v ** 2 / %r, y: 0, z: 0},
+  accelerationIncludingGravity: {x: %v ** 2 / %r, y: 9.8, z: 0},
+  rotationRate: {alpha: 0, beta: 0, gamma: -%v / %r * 180 / Math.PI}
 };
 </pre>
-
-【！ v^2/r 】
 </div>
 
 	</section>
@@ -1399,8 +1397,8 @@ The sequence of rotation steps is a set of intrinsic Tait-Bryan angles of type Z
 `~device座標系$に適用されることを意味する。
 それは、
 ~deviceの動きに追従する：
-~X1は 最初に~Z軸周りの回転を適用した後の~X軸，
-~Y2は さらに~X1軸周りの回転を適用した後の~Y軸を表す。
+~X1は 最初に~Z軸~周りの回転を適用した後の~X軸，
+~Y2は さらに~X1軸~周りの回転を適用した後の~Y軸を表す。
 】</p>
 
 <ul>
@@ -2004,11 +2002,25 @@ The requestPermission(absolute) method steps are:
 Let global be the current global object.
 </li>
 	<li>
-%一過な作動化が有るか ~LET ~IS［
-コレに`関連な大域~obj$には`一過な作動化$が有る
+%文書 ~LET %大域~obj に`結付けられた文書$
+◎
+Let document be global’s associated Document.
+</li>
+	<li>
+~IF［
+%文書 は`全部的に作動中$でない
+］
+⇒
+~RET `却下される~promise$( `新たな例外$( `InvalidStateError$E ) )
+◎
+If document is not fully active, return a promise rejected with an "InvalidStateError" DOMException.
+</li>
+	<li>
+%一過な作動化が有ったか ~LET ~IS［
+%大域~obj には`一過な作動化$が有る
 ］
 ◎
-Let hasTransientActivation be true if this’s relevant global object has transient activation, and false otherwise.
+Let hadTransientActivation be true if global has transient activation, or false otherwise.
 </li>
 	<li>
 %~promise ~LET `新たな~promise$( コレに`関連な~realm$ )
@@ -2027,7 +2039,7 @@ Let permissions be « "accelerometer", "gyroscope" ».
 ⇒
 %許可~群 に `magnetometer$l を`付加する$
 ◎
-If absolute is true, append "magnetometer" » to permissions.
+If absolute is true, append "magnetometer" to permissions.
 </li>
 	<li class="algo">
 <p>
@@ -2050,10 +2062,10 @@ For each name of permissions:
 ~IF［
 %名前 の`許可~状態$ ~EQ `prompt$l
 ］~AND［
-%一過な作動化が有るか ~EQ ~F
+%一過な作動化が有ったか ~EQ ~F
 ］：
 ◎
-If name’s permission state is "prompt" and hasTransientActivation is false:
+If name’s permission state is "prompt" and hadTransientActivation is false:
 </p>
 						<ol>
 							<li>
@@ -2196,7 +2208,7 @@ Let virtualSensorType be "relative-orientation" if absolute is false, and "absol
 </p>
 		<ol>
 			<li>
-%方位 ~SET 新たな`~map$
+%方位 ~SET 新たな`有順序~map$
 </li>
 			<li>
 <p>
@@ -2219,7 +2231,8 @@ Let virtualSensorType be "relative-orientation" if absolute is false, and "absol
 ~Z ／ ~X1 ／ ~Y2
 ］軸~周りの回転~角度に対応する。
 】【
-供せるかどうかが，軸に応じて異なる場合もあるかもしれない。
+供せるか否かは、
+軸に応じて異なることもあるかもしれない。
 】</p>
 			</li>
 		</ol>
@@ -2313,6 +2326,29 @@ Queue a global task on the device motion and orientation task source given windo
 the following steps:
 </p>
 				<ol>
+					<li>
+%文書 ~LET %~window に`結付けられた文書$
+◎
+Let document be window’s associated Document.
+</li>
+					<li>
+~IF［
+%文書 は`全部的に作動中$でない
+］
+⇒
+~RET
+◎
+If document is not fully active, return.
+</li>
+					<li>
+~IF［
+%文書 の`可視性~状態$doc ~NEQ `visible^l
+］
+⇒
+~RET
+◎
+If document’s visibility state is not "visible", return.
+</li>
 					<li>
 ( %~alpha, %~beta, %~gamma ) ~LET ( ~NULL, ~NULL, ~NULL )
 ◎
@@ -2422,15 +2458,6 @@ Whenever a significant change in orientation occurs, the user agent must execute
 %文書 ~LET %~window に`結付けられた文書$
 ◎
 Let document be window’s associated Document.
-</li>
-	<li>
-~IF［
-%文書 の`可視性~状態$doc ~NEQ `visible^l
-］
-⇒
-~RET
-◎
-If document’s visibility state is not "visible", return.
 </li>
 	<li>
 %特能~群 ~LET « `accelerometer$l, `gyroscope$l »
@@ -2906,16 +2933,30 @@ The requestPermission() method steps are:
 Let global be the current global object.
 </li>
 	<li>
-%一過な作動化が有るか ~LET ~IS［
-コレに`関連な大域~obj$には`一過な作動化$が有る
-］
+%文書 ~LET %大域~obj に`結付けられた文書$
 ◎
-Let hasTransientActivation be true if this’s relevant global object has transient activation, and false otherwise.
+Let document be global’s associated Document.
 </li>
 	<li>
-%結果 ~LET `新たな~promise$( コレに`関連な~realm$ )
+~IF［
+%文書 は`全部的に作動中$でない
+］
+⇒
+~RET `却下される~promise$( `新たな例外$( `InvalidStateError$E ) )
 ◎
-Let result be a new promise in this’s relevant Realm.
+If document is not fully active, return a promise rejected with an "InvalidStateError" DOMException.
+</li>
+	<li>
+%一過な作動化が有ったか ~LET ~IS［
+%大域~obj には`一過な作動化$が有る
+］
+◎
+Let hadTransientActivation be true if global has transient activation, or false otherwise.
+</li>
+	<li>
+%結果 ~LET `新たな~promise$( %大域~obj に`関連な~realm$ )
+◎
+Let result be a new promise in global’s relevant realm.
 </li>
 	<li class="algo">
 <p>
@@ -2943,10 +2984,10 @@ For each name of permissions:
 ~IF［
 %名前 の`許可~状態$ ~EQ `prompt$l
 ］~AND［
-%一過な作動化が有るか ~EQ ~F
+%一過な作動化が有ったか ~EQ ~F
 ］：
 ◎
-If name’s permission state is "prompt" and hasTransientActivation is false:
+If name’s permission state is "prompt" and hadTransientActivation is false:
 </p>
 						<ol>
 							<li>
@@ -3065,15 +3106,6 @@ At an implementation-defined interval interval, the user agent must execute the 
 %文書 ~LET %~window に`結付けられた文書$
 ◎
 Let document be window’s associated Document.
-</li>
-	<li>
-~IF［
-%文書 の`可視性~状態$doc ~NEQ `visible^l
-］
-⇒
-~RET
-◎
-If document’s visibility state is not "visible", return.
 </li>
 	<li>
 « `accelerometer$l, `gyroscope$l »
@@ -3212,10 +3244,10 @@ If topLevelTraversable’s virtual sensor mapping contains "accelerometer":
 ⇒
 %~platform重力を伴う加速度 ~SET 当の~deviceの［
 ~X, ~Y, ~Z
-］軸~~方向の`線形~加速度$
+］軸~~方向の`重力を伴う加速度$
 ◎
 Otherwise, if the implementation is able to provide acceleration with gravity:
-• Set platformAccelerationIncludingGravity to the device’s linear acceleration along the X, Y and Z axes.
+• Set platformAccelerationIncludingGravity to the device’s acceleration with gravity along the X, Y and Z axes.
 </li>
 	<li>
 %重力を伴う加速度 ~LET ~NULL
@@ -3405,8 +3437,31 @@ Queue a global task on the device motion and orientation task source given windo
 </p>
 
 <div class="algo">
-手続きは
+<p>
+手続きは：
+◎
+the following steps:
+</p>
+				<ol>
+					<li>
+~IF［
+%文書 は`全部的に作動中$でない
+］
 ⇒
+~RET
+◎
+If document is not fully active, return.
+</li>
+					<li>
+~IF［
+%文書 の`可視性~状態$doc ~NEQ `visible^l
+］
+⇒
+~RET
+◎
+If document’s visibility state is not "visible", return.
+</li>
+					<li>
 `~eventを発火する$( %~window, `devicemotion$et, `DeviceMotionEvent$I )
 — 次のように初期化して
 `DeviceMotionEvent^I0
@@ -3416,8 +3471,9 @@ Queue a global task on the device motion and orientation task source given windo
 `rotationRate$m 属性 ~SET %回転~率,
 `interval$m 属性 ~SET %~interval
 ◎
-the following steps:
-• Fire an event named "devicemotion" at window, using DeviceMotionEvent, with the acceleration attribute initialized to acceleration, the accelerationIncludingGravity attribute initialized to accelerationIncludingGravity, the rotationRate attribute initialized to rotationRate, and the interval attribute initialized to interval.
+Fire an event named "devicemotion" at window, using DeviceMotionEvent, with the acceleration attribute initialized to acceleration, the accelerationIncludingGravity attribute initialized to accelerationIncludingGravity, the rotationRate attribute initialized to rotationRate, and the interval attribute initialized to interval.
+</li>
+				</ol>
 </div>
 			</li>
 		</ol>
@@ -3863,7 +3919,9 @@ If gamma is not in the range [-90, 90), then return undefined.
 	<li>
 ~RET «[ `alpha^l → %~alpha, `beta^l → %~beta, `gamma^l → %~gamma ]»
 ◎
-Return a new ordered map «[ "alpha" → alpha, "beta" → beta, "gamma" → gamma ]».
+Let reading be a new ordered map «[ "alpha" → alpha, "beta" → beta, "gamma" → gamma ]».
+◎
+Return reading.
 </li>
 </ol>
 
@@ -4451,7 +4509,7 @@ Another alternate representation of device orientation data is as Quaternions. [
 
 ◎
 If q represents the unit quaternion of the device in the earth frame XYZ, then since the initial body frame is aligned with the earth, q is as follows.
-• q = [[q_w], [q_x], [q_y], [q_z]] = [[cos(beta)cos(gamma)cos(alpha) - sin(beta)sin(gamma)sin(alpha)], [sin(beta)cos(gamma)cos(alpha) - cos(beta)sin(gamma)sin(alpha)], [cos(beta)sin(gamma)cos(alpha) + sin(beta)cos(gamma)sin(alpha)], [cos(beta)cos(gamma)sin(alpha) + sin(beta)sin(gamma)cos(alpha)]]
+• q = [[q_w], [q_x], [q_y], [q_z]] = [[cos(beta/2)cos(gamma/2)cos(alpha/2) - sin(beta/2)sin(gamma/2)sin(alpha/2)], [sin(beta/2)cos(gamma/2)cos(alpha/2) - cos(beta/2)sin(gamma/2)sin(alpha/2)], [cos(beta/2)sin(gamma/2)cos(alpha/2) + sin(beta/2)cos(gamma/2)sin(alpha/2)], [cos(beta/2)cos(gamma/2)sin(alpha/2) + sin(beta/2)sin(gamma/2)cos(alpha/2)]]
 </div>
 
 <div class="example">
@@ -4510,7 +4568,7 @@ ZXY quaternion construction.
 ~EQ 1
 ◎
 We can check that a Unit Quaternion has been constructed correctly using Lagrange’s four-square theorem
-• q_w^2 * q_x^2 * q_y^2 * q_z^2 = 1
+• q_w^2 + q_x^2 + q_y^2 + q_z^2 = 1
 ◎
 as expected.
 </p>
